@@ -10,7 +10,7 @@ export default function RequireAuth() {
   const { isAuthenticated, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) return null
+  if (loading) return <p className="muted" role="status">Đang xác minh đăng nhập…</p>
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location }} />

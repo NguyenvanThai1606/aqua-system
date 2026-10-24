@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { Component, lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout'
 import AuthProvider from './components/AuthProvider'
@@ -30,6 +30,33 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const RegisterPage = lazy(() => import('./pages/RegisterPage'))
 
+class RouteErrorBoundary extends Component {
+  state = { hasError: false }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error) {
+    console.error('[App] Không tải được route:', error)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="route-load-error" role="alert">
+          <p>Không thể tải trang này. Vui lòng thử tải lại.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
+            Tải lại trang
+          </button>
+        </main>
+      )
+    }
+
+    return this.props.children
+  }
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -41,12 +68,13 @@ export default function App() {
                 <EventsProvider>
                   <MessagesProvider>
                     <BrowserRouter>
-                      <Suspense fallback={<p className="muted" role="status">Đang tải trang…</p>}>
-                        <Routes>
-                          <Route path="/login" element={<LoginPage />} />
-                          <Route path="/register" element={<RegisterPage />} />
+                      <RouteErrorBoundary>
+                        <Suspense fallback={<p className="muted" role="status">Đang tải trang…</p>}>
+                          <Routes>
+                            <Route path="/login" element={<LoginPage />} />
+                            <Route path="/register" element={<RegisterPage />} />
 
-                        {/* Toàn bộ khu vực bên dưới yêu cầu đăng nhập. */}
+                          {/* Toàn bộ khu vực bên dưới yêu cầu đăng nhập. */}
                           <Route element={<RequireAuth />}>
                             <Route element={<AppLayout />}>
                               <Route index element={<DashboardPage />} />
@@ -54,10 +82,10 @@ export default function App() {
                               <Route path="cong-viec" element={<TasksPage />} />
                               <Route path="du-an" element={<ProjectsPage />} />
                               {/* Phase 10 — module NHÂN SỰ hợp nhất "Nhân viên" +
-                                "Cơ cấu tổ chức" cũ vào MỘT route duy nhất, chuyển
-                                chế độ xem bằng tab bên trong trang (xem
-                                NhanSuPage.jsx). KHÔNG còn route /nhan-vien hay
-                                /co-cau-to-chuc riêng. */}
+                                  "Cơ cấu tổ chức" cũ vào MỘT route duy nhất, chuyển
+                                  chế độ xem bằng tab bên trong trang (xem
+                                  NhanSuPage.jsx). KHÔNG còn route /nhan-vien hay
+                                  /co-cau-to-chuc riêng. */}
                               <Route path="nhan-su" element={<NhanSuPage />} />
                               <Route path="tin-nhan" element={<MessagesPage />} />
                               <Route path="lich" element={<CalendarPage />} />
@@ -70,8 +98,8 @@ export default function App() {
                               <Route path="cai-dat" element={<SettingsPage />} />
 
                               {/* Khu vực quản trị — chỉ role 'admin' mới vào được.
-                                Truy cập trực tiếp URL này khi không phải admin sẽ
-                                bị RequireAdmin redirect về Dashboard ("/"). */}
+                                  Truy cập trực tiếp URL này khi không phải admin sẽ
+                                  bị RequireAdmin redirect về Dashboard ("/"). */}
                               <Route element={<RequireAdmin />}>
                                 <Route path="quan-tri/nguoi-dung" element={<AdminUsersPage />} />
                               </Route>
@@ -79,8 +107,9 @@ export default function App() {
                               <Route path="*" element={<NotFoundPage />} />
                             </Route>
                           </Route>
-                        </Routes>
-                      </Suspense>
+                          </Routes>
+                        </Suspense>
+                      </RouteErrorBoundary>
                     </BrowserRouter>
                   </MessagesProvider>
                 </EventsProvider>

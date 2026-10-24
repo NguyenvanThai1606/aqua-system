@@ -63,18 +63,18 @@ export default function MonthView({ cursor, entries, onSelectDay, onOpenEntry, o
                   </button>
                 )}
               </div>
+              <button
+                type="button"
+                className="calendar-month-create"
+                aria-label={`Tạo sự kiện cả ngày ${cell.date.toLocaleDateString('vi-VN')}`}
+                onClick={() => onCreateAllDay(cell.date)}
+              >
+                <Icon name="plus" size={14} />
+              </button>
             </div>
           )
         })}
       </div>
-                  <button
-                    type="button"
-                    className="calendar-month-create"
-                    aria-label={`Tạo sự kiện cả ngày ${cell.date.toLocaleDateString('vi-VN')}`}
-                    onClick={() => onCreateAllDay(cell.date)}
-                  >
-                    <Icon name="plus" size={14} />
-                  </button>
     </div>
   )
 }
