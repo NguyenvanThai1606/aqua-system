@@ -37,6 +37,7 @@ export default function TaskDetailModal({
   onRequestDelete,
   canDelete = false,
   canReassign = false,
+  canUpdate = true,
 }) {
   const [emailDialogOpen, setEmailDialogOpen] = useState(false)
   const { profiles: users, loading: usersLoading } = useUserProfiles(open && canReassign)
@@ -198,6 +199,7 @@ export default function TaskDetailModal({
               id="detail-status"
               className="select"
               value={task.status}
+              disabled={!canUpdate}
               onChange={(event) => onPatch({ status: event.target.value })}
             >
               {TASK_STATUSES.map((status) => (
@@ -216,6 +218,7 @@ export default function TaskDetailModal({
               id="detail-priority"
               className="select"
               value={task.priority}
+              disabled={!canUpdate}
               onChange={(event) => onPatch({ priority: event.target.value })}
             >
               {TASK_PRIORITIES.map((item) => (
@@ -315,6 +318,7 @@ export default function TaskDetailModal({
         <TaskChecklist
           items={task.checklist}
           onToggle={(item) => onToggleChecklistItem(item.id)}
+          readOnly={!canUpdate}
         />
 
         {canReassign && emailDialogOpen && (

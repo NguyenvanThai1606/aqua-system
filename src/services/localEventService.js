@@ -5,7 +5,7 @@
  * cần thiết".
  */
 
-import { DEFAULT_SCOPE } from '../data/calendarMeta'
+import { DEFAULT_SCOPE, getEventColorMeta } from '../data/calendarMeta'
 import { loadCollection, saveCollection } from '../utils/collectionStorage'
 import { isValidIsoDate, isValidTimeRange } from '../utils/calendarUtils'
 
@@ -48,6 +48,7 @@ function normalize(input) {
     endTime: input.endTime || '',
     location: input.location?.trim() ?? '',
     description: input.description?.trim() ?? '',
+    color: getEventColorMeta(input.color) ? input.color : null,
     participants,
     participantIds: participants.map((person) => person.id),
     scope: input.scope === 'company' ? 'company' : DEFAULT_SCOPE,

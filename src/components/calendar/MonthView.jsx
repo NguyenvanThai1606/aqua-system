@@ -1,10 +1,12 @@
-import { WEEKDAY_LABELS_SHORT, getScopeMeta } from '../../data/calendarMeta'
+import { WEEKDAY_LABELS_SHORT } from '../../data/calendarMeta'
 import { eventsForDate, getMonthMatrix } from '../../utils/calendarUtils'
 import cx from '../../utils/cx'
+import Icon from '../Icon'
+import CalendarEntryButton from './CalendarEntryButton'
 
 const MAX_VISIBLE_PER_DAY = 3
 
-export default function MonthView({ cursor, events, onSelectDay, onOpenEvent }) {
+export default function MonthView({ cursor, entries, onSelectDay, onOpenEntry, onCreateAllDay }) {
   const weeks = getMonthMatrix(cursor)
 
   return (
@@ -19,7 +21,7 @@ export default function MonthView({ cursor, events, onSelectDay, onOpenEvent }) 
 
       <div className="calendar-month-grid">
         {weeks.flat().map((cell) => {
-          const dayEvents = eventsForDate(events, cell.iso)
+          const dayEvents = eventsForDate(entries, cell.iso)
           const visible = dayEvents.slice(0, MAX_VISIBLE_PER_DAY)
           const hiddenCount = dayEvents.length - visible.length
 
@@ -42,18 +44,13 @@ export default function MonthView({ cursor, events, onSelectDay, onOpenEvent }) 
 
               <div className="calendar-month-events">
                 {visible.map((event) => {
-                  const scope = getScopeMeta(event.scope)
                   return (
-                    <button
+                    <CalendarEntryButton
                       key={event.id}
-                      type="button"
-                      className={`calendar-event-chip calendar-event-chip-${scope.tone}`}
-                      onClick={() => onOpenEvent(event)}
-                      title={event.title}
-                    >
-                      {event.startTime && <span className="calendar-event-chip-time">{event.startTime}</span>}
-                      <span className="calendar-event-chip-title">{event.title}</span>
-                    </button>
+                      entry={event}
+                      onOpen={onOpenEntry}
+                      compact
+                    />
                   )
                 })}
                 {hiddenCount > 0 && (
@@ -62,7 +59,7 @@ export default function MonthView({ cursor, events, onSelectDay, onOpenEvent }) 
                     className="calendar-event-more"
                     onClick={() => onSelectDay(cell.date)}
                   >
-                    +{hiddenCount} sự kiện khác
+                    +{hiddenCount} mục khác
                   </button>
                 )}
               </div>
@@ -70,6 +67,14 @@ export default function MonthView({ cursor, events, onSelectDay, onOpenEvent }) 
           )
         })}
       </div>
+                  <button
+                    type="button"
+                    className="calendar-month-create"
+                    aria-label={`Tạo sự kiện cả ngày ${cell.date.toLocaleDateString('vi-VN')}`}
+                    onClick={() => onCreateAllDay(cell.date)}
+                  >
+                    <Icon name="plus" size={14} />
+                  </button>
     </div>
   )
 }

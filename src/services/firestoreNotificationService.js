@@ -138,15 +138,22 @@ export async function createNotifications(inputs) {
 
   const db = getDbOrThrow()
   const batch = writeBatch(db)
-  const notifications = inputs.map((input) => {
+  const notifications = addNotificationsToBatch(batch, inputs)
+
+  await batch.commit()
+  return notifications.map((notification) => structuredClone(notification))
+}
+
+export function addNotificationsToBatch(batch, inputs) {
+  if (!Array.isArray(inputs) || inputs.length === 0) return []
+
+  const db = getDbOrThrow()
+  return inputs.map((input) => {
     const id = `notif-${doc(collection(db, COLLECTION)).id}`
     const notification = normalizeNotification(input, id)
     batch.set(doc(db, COLLECTION, id), notification)
     return notification
   })
-
-  await batch.commit()
-  return notifications.map((notification) => structuredClone(notification))
 }
 
 export async function getNotificationsByUser(uid) {

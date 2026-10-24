@@ -55,7 +55,11 @@ export function addDays(date, amount) {
 
 export function addMonths(date, amount) {
   const next = new Date(date)
+  const day = next.getDate()
+  next.setDate(1)
   next.setMonth(next.getMonth() + amount)
+  const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+  next.setDate(Math.min(day, lastDay))
   return next
 }
 
@@ -161,11 +165,79 @@ export function eventsForRange(events, isoDates) {
   return events.filter((event) => set.has(event.date))
 }
 
-/** So sánh thời gian bắt đầu < kết thúc — cả hai đều dạng 'HH:MM'. */
+function timeToMinutes(value) {
+  if (!isValidTime(value)) return null
+  const [hours, minutes] = value.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+export function isAllDayEvent(event) {
+  return !event.startTime && !event.endTime
+}
+
+/**
+ * Phân làn sự kiện theo khoảng nửa mở [start, end), để hai sự kiện chạm
+ * đúng mốc kết thúc/bắt đầu không bị coi là chồng lấp. `00:00` kết thúc
+ * sau một giờ bắt đầu khác 00:00 biểu thị mốc nửa đêm kế tiếp, không đổi schema.
+ */
+export function getTimedEventLayout(events) {
+  const allDay = []
+  const timed = []
+
+  events.forEach((event) => {
+    if (isAllDayEvent(event)) {
+      allDay.push(event)
+      return
+    }
+
+    const startMinutes = timeToMinutes(event.startTime)
+    let endMinutes = timeToMinutes(event.endTime)
+    if (startMinutes === null || endMinutes === null) return
+    if (endMinutes === 0 && startMinutes > 0) endMinutes = 24 * 60
+    if (endMinutes < startMinutes) return
+
+    const layoutEndMinutes = endMinutes === startMinutes
+      ? Math.min(startMinutes + 2, 24 * 60)
+      : endMinutes
+    timed.push({ event, startMinutes, endMinutes, layoutEndMinutes })
+  })
+
+  timed.sort((a, b) => a.startMinutes - b.startMinutes || a.layoutEndMinutes - b.layoutEndMinutes)
+
+  const layout = []
+  let cluster = []
+  let clusterEnd = -1
+
+  const finishCluster = () => {
+    const laneEnds = []
+    const assigned = cluster.map((item) => {
+      let lane = laneEnds.findIndex((end) => end <= item.startMinutes)
+      if (lane === -1) lane = laneEnds.length
+      laneEnds[lane] = item.layoutEndMinutes
+      return { ...item, column: lane }
+    })
+    assigned.forEach((item) => layout.push({ ...item, columnCount: laneEnds.length }))
+    cluster = []
+    clusterEnd = -1
+  }
+
+  timed.forEach((item) => {
+    if (cluster.length > 0 && item.startMinutes >= clusterEnd) finishCluster()
+    cluster.push(item)
+    clusterEnd = Math.max(clusterEnd, item.layoutEndMinutes)
+  })
+  if (cluster.length > 0) finishCluster()
+
+  return { allDay, timed: layout }
+}
+
+/** So sánh thời gian bắt đầu < kết thúc; 00:00 có thể là mốc nửa đêm kế tiếp. */
 export function isValidTimeRange(startTime, endTime) {
   if (!startTime && !endTime) return true
   if (!isValidTime(startTime) || !isValidTime(endTime)) return false
-  return startTime <= endTime
+  const startMinutes = timeToMinutes(startTime)
+  const endMinutes = timeToMinutes(endTime)
+  return endMinutes >= startMinutes || (endMinutes === 0 && startMinutes > 0)
 }
 
 export function diffInDays(a, b) {

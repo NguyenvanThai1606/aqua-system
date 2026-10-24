@@ -26,6 +26,11 @@ function sendEmailSideEffect(notification) {
 	})
 }
 
+export function sendNotificationEmails(notifications) {
+	if (!Array.isArray(notifications)) return
+	notifications.forEach(sendEmailSideEffect)
+}
+
 export async function createNotification(input) {
 	const notification = await backend.createNotification(input)
 	sendEmailSideEffect(notification)
@@ -34,7 +39,7 @@ export async function createNotification(input) {
 
 export async function createNotifications(inputs) {
 	const notifications = await backend.createNotifications(inputs)
-	notifications.forEach(sendEmailSideEffect)
+	sendNotificationEmails(notifications)
 	return notifications
 }
 

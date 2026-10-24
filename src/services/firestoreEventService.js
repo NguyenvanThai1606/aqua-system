@@ -21,11 +21,13 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore'
 import { getDb } from '../lib/firebase'
-import { DEFAULT_SCOPE } from '../data/calendarMeta'
+import { DEFAULT_SCOPE, getEventColorMeta } from '../data/calendarMeta'
 import { isValidIsoDate, isValidTimeRange } from '../utils/calendarUtils'
 import { timestampToIso, toFirestorePayload, wrapFirestoreError } from './firestoreUtils'
+import { addNotificationsToBatch } from './firestoreNotificationService'
 
 const COLLECTION = 'events'
 
@@ -60,6 +62,7 @@ function normalize(input) {
     endTime: input.endTime || '',
     location: input.location?.trim() ?? '',
     description: input.description?.trim() ?? '',
+    color: getEventColorMeta(input.color) ? input.color : null,
     participants,
     // Phase 15 — danh sách id thuần, denormalize từ `participants` (cùng
     // kiểu kỹ thuật với `departmentName` denormalize từ `departmentId`
@@ -85,6 +88,7 @@ function fromFirestore(snapshot) {
     endTime: data.endTime,
     location: data.location,
     description: data.description,
+    color: data.color,
     participants: data.participants,
     scope: data.scope,
     ownerId: data.ownerId,
@@ -184,5 +188,23 @@ export async function deleteEvent(id) {
     return id
   } catch (error) {
     throw wrapFirestoreError(error, 'deleteEvent')
+  }
+}
+
+export async function deleteEventWithNotifications(id, notificationInputs = []) {
+  const db = getDbOrThrow()
+  if (notificationInputs.length + 1 > 500) {
+    throw new Error('Không thể xóa sự kiện cùng lúc gửi quá 499 thông báo.')
+  }
+
+  const batch = writeBatch(db)
+  const notifications = addNotificationsToBatch(batch, notificationInputs)
+  batch.delete(doc(db, COLLECTION, id))
+
+  try {
+    await batch.commit()
+    return { id, notifications }
+  } catch (error) {
+    throw wrapFirestoreError(error, 'deleteEventWithNotifications')
   }
 }

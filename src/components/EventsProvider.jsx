@@ -31,6 +31,8 @@ export default function EventsProvider({ children }) {
   const { notify } = useNotifications()
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
+  const [reloadVersion, setReloadVersion] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -38,6 +40,7 @@ export default function EventsProvider({ children }) {
     if (authLoading) {
       setEvents([])
       setLoading(true)
+      setLoadError(null)
       return () => {
         active = false
       }
@@ -46,12 +49,14 @@ export default function EventsProvider({ children }) {
     if (!user) {
       setEvents([])
       setLoading(false)
+      setLoadError(null)
       return () => {
         active = false
       }
     }
 
     setLoading(true)
+    setLoadError(null)
 
     eventService
       .listEvents()
@@ -60,7 +65,10 @@ export default function EventsProvider({ children }) {
       })
       .catch((error) => {
         console.error('[EventsProvider] Không tải được sự kiện lịch:', error)
-        if (active) setEvents([])
+        if (active) {
+          setEvents([])
+          setLoadError(error)
+        }
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -69,7 +77,9 @@ export default function EventsProvider({ children }) {
     return () => {
       active = false
     }
-  }, [authLoading, user])
+  }, [authLoading, user, reloadVersion])
+
+  const retry = useCallback(() => setReloadVersion((version) => version + 1), [])
 
   const notifyParticipants = useCallback(
     (event, participants, { type, title }) => {
@@ -115,15 +125,23 @@ export default function EventsProvider({ children }) {
       const nextParticipants = updated.participants ?? []
       const newlyAdded = nextParticipants.filter((person) => !previousIds.has(person.id))
       const stillPresent = nextParticipants.filter((person) => previousIds.has(person.id))
+      const nextIds = new Set(nextParticipants.map((person) => person.id))
+      const participantsChanged =
+        previousIds.size !== nextIds.size || [...previousIds].some((participantId) => !nextIds.has(participantId))
+      const eventDetailsChanged = ['title', 'date', 'startTime', 'endTime', 'location', 'description'].some(
+        (field) => (previous?.[field] ?? '') !== (updated[field] ?? ''),
+      )
 
       notifyParticipants(updated, newlyAdded, {
         type: 'event_invited',
         title: 'Bạn được mời tham gia một sự kiện',
       })
-      notifyParticipants(updated, stillPresent, {
-        type: 'event_updated',
-        title: 'Sự kiện của bạn vừa được cập nhật',
-      })
+      if (eventDetailsChanged || participantsChanged) {
+        notifyParticipants(updated, stillPresent, {
+          type: 'event_updated',
+          title: 'Sự kiện của bạn vừa được cập nhật',
+        })
+      }
 
       return updated
     },
@@ -133,22 +151,31 @@ export default function EventsProvider({ children }) {
   const removeEvent = useCallback(
     async (id) => {
       const target = events.find((event) => event.id === id) ?? null
-      if (target) {
-        notifyParticipants(target, target.participants ?? [], {
-          type: 'event_cancelled',
-          title: 'Một sự kiện bạn tham gia đã bị hủy',
-        })
-      }
-      await eventService.deleteEvent(id)
+      const notificationInputs = target
+        ? (target.participants ?? [])
+          .filter((person) => person.id && person.id !== user?.uid)
+          .map((person) => ({
+            userId: person.id,
+            type: 'event_cancelled',
+            title: 'Một sự kiện bạn tham gia đã bị hủy',
+            message: target.title,
+            relatedType: 'event',
+            relatedId: target.id,
+            actorId: user?.uid,
+            actorName: user?.displayName || user?.email || null,
+          }))
+        : []
+
+      await eventService.deleteEventWithNotifications(id, notificationInputs)
       setEvents((current) => current.filter((event) => event.id !== id))
       return id
     },
-    [events, notifyParticipants],
+    [events, user],
   )
 
   const value = useMemo(
-    () => ({ events, loading, addEvent, patchEvent, removeEvent }),
-    [events, loading, addEvent, patchEvent, removeEvent],
+    () => ({ events, loading, error: loadError, retry, addEvent, patchEvent, removeEvent }),
+    [events, loading, loadError, retry, addEvent, patchEvent, removeEvent],
   )
 
   return <EventsContext value={value}>{children}</EventsContext>

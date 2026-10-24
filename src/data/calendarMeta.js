@@ -18,17 +18,35 @@ export const EVENT_SCOPES = [
 
 export const DEFAULT_SCOPE = 'personal'
 
+export const EVENT_COLORS = [
+  { id: 'aqua', label: 'Xanh ngọc', value: '#0f766e' },
+  { id: 'blue', label: 'Xanh dương', value: '#2563eb' },
+  { id: 'green', label: 'Xanh lá', value: '#15803d' },
+  { id: 'amber', label: 'Hổ phách', value: '#b45309' },
+  { id: 'rose', label: 'Hồng đỏ', value: '#be123c' },
+  { id: 'slate', label: 'Xám xanh', value: '#475569' },
+]
+
+export const DEFAULT_EVENT_COLOR = 'aqua'
+const EVENT_COLOR_MAP = new Map(EVENT_COLORS.map((item) => [item.id, item]))
+
+export function getEventColorMeta(id) {
+  return EVENT_COLOR_MAP.get(id) ?? null
+}
+
 const SCOPE_MAP = new Map(EVENT_SCOPES.map((item) => [item.id, item]))
 
 export function getScopeMeta(id) {
   return SCOPE_MAP.get(id) ?? SCOPE_MAP.get(DEFAULT_SCOPE)
 }
 
-/** Ba chế độ xem của trang /lich — thứ tự cũng là thứ tự nút chuyển đổi. */
+/** Các chế độ xem của trang /lich — thứ tự cũng là thứ tự nút chuyển đổi. */
 export const CALENDAR_VIEWS = [
   { id: 'month', label: 'Tháng' },
   { id: 'week', label: 'Tuần' },
   { id: 'day', label: 'Ngày' },
+  { id: 'year', label: 'Năm' },
+  { id: 'agenda', label: 'Lịch biểu' },
 ]
 
 export const DEFAULT_VIEW = 'month'

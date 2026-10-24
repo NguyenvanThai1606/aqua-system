@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import Modal from '../Modal'
 import Avatar from '../Avatar'
-import { DEFAULT_SCOPE, EVENT_SCOPES } from '../../data/calendarMeta'
+import {
+  DEFAULT_EVENT_COLOR,
+  DEFAULT_SCOPE,
+  EVENT_COLORS,
+  EVENT_SCOPES,
+} from '../../data/calendarMeta'
 import { isValidIsoDate, isValidTimeRange } from '../../utils/calendarUtils'
 import useUserProfiles from '../../utils/useUserProfiles'
 import { toPersonRef } from '../../services/userService'
 
-function emptyForm(dateIso) {
+function emptyForm(dateIso, startTime = '08:00', endTime = '09:00') {
   return {
     title: '',
     date: dateIso ?? '',
-    startTime: '08:00',
-    endTime: '09:00',
+    startTime,
+    endTime,
     location: '',
     description: '',
+    color: DEFAULT_EVENT_COLOR,
     scope: DEFAULT_SCOPE,
     participantIds: [],
   }
@@ -31,9 +37,11 @@ export default function EventFormModal({
   onSubmit,
   event = null,
   defaultDate,
+  defaultStartTime = '08:00',
+  defaultEndTime = '09:00',
   canManageCompanyScope = false,
 }) {
-  const [form, setForm] = useState(() => emptyForm(defaultDate))
+  const [form, setForm] = useState(() => emptyForm(defaultDate, defaultStartTime, defaultEndTime))
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const { profiles: users, loading: usersLoading } = useUserProfiles(open)
@@ -49,6 +57,7 @@ export default function EventFormModal({
         endTime: event.endTime ?? '',
         location: event.location ?? '',
         description: event.description ?? '',
+        color: event.color ?? DEFAULT_EVENT_COLOR,
         scope: event.scope ?? DEFAULT_SCOPE,
         participantIds: [
           ...new Set(
@@ -60,11 +69,11 @@ export default function EventFormModal({
         ],
       })
     } else {
-      setForm(emptyForm(defaultDate))
+      setForm(emptyForm(defaultDate, defaultStartTime, defaultEndTime))
     }
     setErrors({})
     setSaving(false)
-  }, [open, event, defaultDate])
+  }, [open, event, defaultDate, defaultStartTime, defaultEndTime])
 
   const setField = (name, value) => {
     setForm((current) => ({ ...current, [name]: value }))
@@ -112,6 +121,7 @@ export default function EventFormModal({
         endTime: form.endTime,
         location: form.location,
         description: form.description,
+        color: form.color,
         scope: canManageCompanyScope ? form.scope : 'personal',
         participants,
       })
@@ -236,6 +246,25 @@ export default function EventFormModal({
             </select>
           </div>
         )}
+
+        <div className="field">
+          <span className="field-label">Màu sự kiện</span>
+          <div className="event-color-options" role="radiogroup" aria-label="Màu sự kiện">
+            {EVENT_COLORS.map((color) => (
+              <label key={color.id} className="event-color-option" title={color.label}>
+                <input
+                  type="radio"
+                  name="event-color"
+                  value={color.id}
+                  checked={form.color === color.id}
+                  onChange={() => setField('color', color.id)}
+                />
+                <span className="event-color-swatch" style={{ '--event-color': color.value }} />
+                <span className="sr-only">{color.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
 
         <div className="field">
           <label className="field-label" htmlFor="event-description">
