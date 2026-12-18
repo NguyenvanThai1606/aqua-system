@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
 import Icon from '../components/Icon'
@@ -22,6 +22,7 @@ import { useToast } from '../utils/toastContext'
 import { resolveDisplayName } from '../services/userService'
 import { addDays, addMonths, isValidIsoDate, toISODate } from '../utils/calendarUtils'
 import { buildTaskProjectCalendarItems, eventToCalendarItem } from '../utils/calendarItems'
+import { getEventMovePatch } from '../utils/calendarDragUtils'
 import { DEFAULT_VIEW, EVENT_SCOPES } from '../data/calendarMeta'
 import '../styles/calendar.css'
 
@@ -56,6 +57,9 @@ export default function CalendarPage() {
     Object.fromEntries(EVENT_SCOPES.map((scope) => [scope.id, true])),
   )
   const [visibleTypes, setVisibleTypes] = useState({ event: true, task: true, project: true })
+  const [draggingEventId, setDraggingEventId] = useState(null)
+  const [savingMoveId, setSavingMoveId] = useState(null)
+  const movesInProgress = useRef(new Set())
 
   const selectedEvent = events.find((event) => event.id === selectedId) ?? null
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null
@@ -128,6 +132,40 @@ export default function CalendarPage() {
       setSelectedProjectId(entry.source.id)
     }
   }
+
+  const moveEvent = async (eventId, targetDate, targetStartTime) => {
+    if (movesInProgress.current.has(eventId)) return
+    const event = events.find((item) => item.id === eventId)
+    if (!canManageEvent(event, user, isAdmin)) return
+
+    const patch = getEventMovePatch(event, targetDate, targetStartTime)
+    if (patch === null) {
+      toast.error('Không thể di chuyển sự kiện', {
+        message: event && !event.startTime && !event.endTime
+          ? 'Sự kiện cả ngày chỉ có thể di chuyển sang ngày khác, không thể đặt vào khung giờ.'
+          : 'Thời lượng sự kiện vượt quá ngày đích. Sự kiện nhiều ngày chưa được hỗ trợ.',
+      })
+      return
+    }
+    if (Object.keys(patch).length === 0) return
+
+    movesInProgress.current.add(eventId)
+    setSavingMoveId(eventId)
+    try {
+      await patchEvent(eventId, patch)
+      toast.success('Đã di chuyển sự kiện', { message: event.title })
+    } catch (error) {
+      toast.error('Không thể di chuyển sự kiện', {
+        message: error instanceof Error ? error.message : 'Vị trí ban đầu được giữ nguyên. Vui lòng thử lại.',
+      })
+    } finally {
+      movesInProgress.current.delete(eventId)
+      setSavingMoveId(null)
+      setDraggingEventId(null)
+    }
+  }
+
+  const canDragEventItem = (event) => canManageEvent(event, user, isAdmin)
 
   const handleProjectPatch = async (patch) => {
     if (!selectedProject) return
@@ -259,6 +297,11 @@ export default function CalendarPage() {
                     }}
                     onOpenEntry={openCalendarEntry}
                     onCreateAllDay={(date) => openCreateForm(date, '', '')}
+                    canDragEvent={canDragEventItem}
+                    onMoveEvent={moveEvent}
+                    draggingEventId={draggingEventId ?? savingMoveId}
+                    onDragStart={setDraggingEventId}
+                    onDragEnd={() => setDraggingEventId(null)}
                   />
                 )}
                 {view === 'week' && (
@@ -272,6 +315,11 @@ export default function CalendarPage() {
                     onOpenEntry={openCalendarEntry}
                     onCreateAtTime={openCreateAtTime}
                     onCreateAllDay={(date) => openCreateForm(date, '', '')}
+                    canDragEvent={canDragEventItem}
+                    onMoveEvent={moveEvent}
+                    draggingEventId={draggingEventId ?? savingMoveId}
+                    onDragStart={setDraggingEventId}
+                    onDragEnd={() => setDraggingEventId(null)}
                   />
                 )}
                 {view === 'day' && (
@@ -281,6 +329,11 @@ export default function CalendarPage() {
                     onOpenEntry={openCalendarEntry}
                     onCreateAtTime={openCreateAtTime}
                     onCreateAllDay={(date) => openCreateForm(date, '', '')}
+                    canDragEvent={canDragEventItem}
+                    onMoveEvent={moveEvent}
+                    draggingEventId={draggingEventId ?? savingMoveId}
+                    onDragStart={setDraggingEventId}
+                    onDragEnd={() => setDraggingEventId(null)}
                   />
                 )}
                 {view === 'year' && (

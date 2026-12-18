@@ -1,13 +1,27 @@
+import { useState } from 'react'
 import { WEEKDAY_LABELS_SHORT } from '../../data/calendarMeta'
 import { eventsForDate, getMonthMatrix } from '../../utils/calendarUtils'
 import cx from '../../utils/cx'
 import Icon from '../Icon'
 import CalendarEntryButton from './CalendarEntryButton'
+import { CALENDAR_EVENT_DRAG_TYPE } from '../../utils/calendarDragUtils'
 
 const MAX_VISIBLE_PER_DAY = 3
 
-export default function MonthView({ cursor, entries, onSelectDay, onOpenEntry, onCreateAllDay }) {
+export default function MonthView({
+  cursor,
+  entries,
+  onSelectDay,
+  onOpenEntry,
+  onCreateAllDay,
+  canDragEvent,
+  onMoveEvent,
+  draggingEventId,
+  onDragStart,
+  onDragEnd,
+}) {
   const weeks = getMonthMatrix(cursor)
+  const [activeDropDate, setActiveDropDate] = useState(null)
 
   return (
     <div className="calendar-month">
@@ -32,7 +46,24 @@ export default function MonthView({ cursor, entries, onSelectDay, onOpenEntry, o
                 'calendar-month-cell',
                 !cell.inCurrentMonth && 'calendar-month-cell-muted',
                 cell.isToday && 'calendar-month-cell-today',
+                activeDropDate === cell.iso && 'calendar-month-cell-drop-target',
               )}
+              onDragOver={(event) => {
+                if (!Array.from(event.dataTransfer.types).includes(CALENDAR_EVENT_DRAG_TYPE)) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setActiveDropDate(cell.iso)
+              }}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setActiveDropDate(null)
+              }}
+              onDrop={(event) => {
+                const eventId = event.dataTransfer.getData(CALENDAR_EVENT_DRAG_TYPE)
+                if (!eventId) return
+                event.preventDefault()
+                setActiveDropDate(null)
+                onMoveEvent(eventId, cell.iso)
+              }}
             >
               <button
                 type="button"
@@ -50,6 +81,10 @@ export default function MonthView({ cursor, entries, onSelectDay, onOpenEntry, o
                       entry={event}
                       onOpen={onOpenEntry}
                       compact
+                      draggable={event.type === 'event' && canDragEvent(event.source)}
+                      dragging={event.source.id === draggingEventId}
+                      onDragStart={onDragStart}
+                      onDragEnd={onDragEnd}
                     />
                   )
                 })}

@@ -350,6 +350,20 @@
   box-shadow: 0 0 0 1px var(--primary-ring);
 }
 
+.calendar-month-cell-drop-target {
+  border-color: var(--primary);
+  outline: 2px dashed var(--primary);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
+.calendar-month-cell-drop-target {
+  border-color: var(--primary);
+  outline: 2px dashed var(--primary);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
 .calendar-month-daynum {
   align-self: flex-start;
   padding: 1px 6px;
@@ -454,6 +468,24 @@
   color: var(--text);
   text-align: left;
   cursor: pointer;
+}
+
+.calendar-entry[draggable='true'] {
+  cursor: grab;
+}
+
+.calendar-entry-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+
+.calendar-entry[draggable='true'] {
+  cursor: grab;
+}
+
+.calendar-entry-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
 }
 
 .calendar-entry-info {
@@ -779,6 +811,16 @@
   color: var(--text-inverse);
 }
 
+.calendar-time-day-head.calendar-time-drop-target strong {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.calendar-time-day-head.calendar-time-drop-target strong {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .calendar-all-day-row {
   position: sticky;
   z-index: 4;
@@ -809,6 +851,18 @@
   gap: 2px;
   padding: 3px;
   border-inline-start: 1px solid var(--border);
+}
+
+.calendar-all-day-cell.calendar-time-drop-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+
+.calendar-all-day-cell.calendar-time-drop-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: -3px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
 }
 
 .calendar-timed-event {
@@ -968,6 +1022,16 @@
 
 .calendar-time-slot:hover {
   background: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+.calendar-time-slot.calendar-time-drop-target {
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.calendar-time-slot.calendar-time-drop-target {
+  background: color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 .calendar-timed-event-position {

@@ -6,6 +6,8 @@ import {
   isToday,
   toISODate,
 } from '../../utils/calendarUtils'
+import { CALENDAR_EVENT_DRAG_TYPE } from '../../utils/calendarDragUtils'
+import cx from '../../utils/cx'
 
 const HOUR_HEIGHT = 60
 const SLOT_MINUTES = 30
@@ -28,8 +30,14 @@ export default function TimeGrid({
   onOpenEntry,
   onCreateAtTime,
   onCreateAllDay,
+  canDragEvent,
+  onMoveEvent,
+  draggingEventId,
+  onDragStart,
+  onDragEnd,
 }) {
   const [now, setNow] = useState(() => new Date())
+  const [activeDropTarget, setActiveDropTarget] = useState(null)
   const gridStyle = layoutStyle(days)
 
   useEffect(() => {
@@ -38,15 +46,37 @@ export default function TimeGrid({
   }, [])
 
   return (
-    <div className={`calendar-time-view${days.length === 7 ? ' calendar-time-view-week' : ' calendar-time-view-day'}`}>
+    <div
+      className={`calendar-time-view${days.length === 7 ? ' calendar-time-view-week' : ' calendar-time-view-day'}`}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setActiveDropTarget(null)
+      }}
+    >
       <div className="calendar-time-head" style={gridStyle}>
         <span className="calendar-time-head-spacer" aria-hidden="true" />
         {days.map((day) => (
           <button
             key={toISODate(day)}
             type="button"
-            className={`calendar-time-day-head${isToday(day) ? ' calendar-time-day-head-today' : ''}`}
+            className={cx(
+              'calendar-time-day-head',
+              isToday(day) && 'calendar-time-day-head-today',
+              activeDropTarget === `${toISODate(day)}-day` && 'calendar-time-drop-target',
+            )}
             onClick={() => onSelectDay?.(day)}
+            onDragOver={(event) => {
+              if (!Array.from(event.dataTransfer.types).includes(CALENDAR_EVENT_DRAG_TYPE)) return
+              event.preventDefault()
+              event.dataTransfer.dropEffect = 'move'
+              setActiveDropTarget(`${toISODate(day)}-day`)
+            }}
+            onDrop={(event) => {
+              const eventId = event.dataTransfer.getData(CALENDAR_EVENT_DRAG_TYPE)
+              if (!eventId) return
+              event.preventDefault()
+              setActiveDropTarget(null)
+              onMoveEvent(eventId, toISODate(day))
+            }}
           >
             <span>{day.toLocaleDateString('vi-VN', { weekday: 'short' })}</span>
             <strong>{day.getDate()}</strong>
@@ -60,13 +90,36 @@ export default function TimeGrid({
           const dateKey = toISODate(day)
           const allDay = getTimedEventLayout(eventsByDate[dateKey] ?? []).allDay
           return (
-            <div key={dateKey} className="calendar-all-day-cell">
+            <div
+              key={dateKey}
+              className={cx(
+                'calendar-all-day-cell',
+                activeDropTarget === `${dateKey}-day` && 'calendar-time-drop-target',
+              )}
+              onDragOver={(event) => {
+                if (!Array.from(event.dataTransfer.types).includes(CALENDAR_EVENT_DRAG_TYPE)) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setActiveDropTarget(`${dateKey}-day`)
+              }}
+              onDrop={(event) => {
+                const eventId = event.dataTransfer.getData(CALENDAR_EVENT_DRAG_TYPE)
+                if (!eventId) return
+                event.preventDefault()
+                setActiveDropTarget(null)
+                onMoveEvent(eventId, dateKey)
+              }}
+            >
               {allDay.map((event) => (
                 <CalendarEntryButton
                   key={event.id}
                   entry={event}
                   onOpen={onOpenEntry}
                   allDay
+                  draggable={event.type === 'event' && canDragEvent(event.source)}
+                  dragging={event.source.id === draggingEventId}
+                  onDragStart={onDragStart}
+                  onDragEnd={onDragEnd}
                 />
               ))}
               <button
@@ -111,10 +164,26 @@ export default function TimeGrid({
                       <button
                         key={minutes}
                         type="button"
-                        className="calendar-time-slot"
+                        className={cx(
+                          'calendar-time-slot',
+                          activeDropTarget === `${dateKey}-${minutes}` && 'calendar-time-drop-target',
+                        )}
                         style={{ gridRow: slot + 1 }}
                         aria-label={`Tạo sự kiện ${formatTime(minutes)}, ${day.toLocaleDateString('vi-VN')}`}
                         onClick={() => onCreateAtTime(day, formatTime(minutes))}
+                        onDragOver={(event) => {
+                          if (!Array.from(event.dataTransfer.types).includes(CALENDAR_EVENT_DRAG_TYPE)) return
+                          event.preventDefault()
+                          event.dataTransfer.dropEffect = 'move'
+                          setActiveDropTarget(`${dateKey}-${minutes}`)
+                        }}
+                        onDrop={(event) => {
+                          const eventId = event.dataTransfer.getData(CALENDAR_EVENT_DRAG_TYPE)
+                          if (!eventId) return
+                          event.preventDefault()
+                          setActiveDropTarget(null)
+                          onMoveEvent(eventId, dateKey, formatTime(minutes))
+                        }}
                       />
                     )
                   })}
@@ -131,7 +200,14 @@ export default function TimeGrid({
                       width: `calc(${100 / columnCount}% - 4px)`,
                     }}
                   >
-                    <CalendarEntryButton entry={event} onOpen={onOpenEntry} />
+                    <CalendarEntryButton
+                      entry={event}
+                      onOpen={onOpenEntry}
+                      draggable={event.type === 'event' && canDragEvent(event.source)}
+                      dragging={event.source.id === draggingEventId}
+                      onDragStart={onDragStart}
+                      onDragEnd={onDragEnd}
+                    />
                   </div>
                 ))}
 
