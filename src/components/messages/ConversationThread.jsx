@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../Avatar'
 import Icon from '../Icon'
+import useUserProfiles from '../../utils/useUserProfiles'
 import {
   formatMessageTime,
   getConversationAvatarProps,
@@ -27,6 +28,9 @@ export default function ConversationThread({
   const title = getConversationTitle(conversation, currentUid)
   const avatarProps = getConversationAvatarProps(conversation, currentUid)
   const other = isGroup ? null : conversation?.participants?.find((person) => person.id !== currentUid)
+  const { profiles } = useUserProfiles(
+    ['general', 'team'].includes(conversation?.conversationType),
+  )
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
@@ -70,7 +74,11 @@ export default function ConversationThread({
           <p className="conversation-thread-name">{title}</p>
           {isGroup ? (
             <p className="conversation-thread-email muted">
-              {conversation.participants?.length ?? 0} thành viên
+              {conversation.conversationType === 'general'
+                ? 'Mọi thành viên đã đăng ký'
+                : conversation.conversationType === 'team'
+                  ? 'Thành viên bộ phận'
+                  : `${conversation.participants?.length ?? 0} thành viên`}
             </p>
           ) : (
             other?.email && <p className="conversation-thread-email muted">{other.email}</p>
@@ -101,7 +109,9 @@ export default function ConversationThread({
           messages.map((message) => {
             const isMine = message.senderId === currentUid
             const senderName = isGroup
-              ? conversation?.participants?.find((person) => person.id === message.senderId)?.name
+              ? profiles.find((person) => person.id === message.senderId)?.displayName ||
+                profiles.find((person) => person.id === message.senderId)?.email ||
+                conversation?.participants?.find((person) => person.id === message.senderId)?.name
               : null
 
             return (

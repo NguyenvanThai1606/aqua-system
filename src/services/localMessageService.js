@@ -36,7 +36,9 @@ function persistMessages() {
 
 function conversationsFor(uid) {
   return conversations
-    .filter((conversation) => conversation.participantIds.includes(uid))
+    .filter((conversation) =>
+      conversation.conversationType === 'general' || conversation.participantIds.includes(uid),
+    )
     .map((conversation) => structuredClone(conversation))
     .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
 }
@@ -52,6 +54,10 @@ function emitConversations(uid) {
   conversationListeners.get(uid)?.forEach((callback) => callback(conversationsFor(uid)))
 }
 
+function emitAllConversations() {
+  conversationListeners.forEach((_listeners, uid) => emitConversations(uid))
+}
+
 function emitMessages(conversationId) {
   messageListeners.get(conversationId)?.forEach((callback) => callback(messagesFor(conversationId)))
 }
@@ -65,6 +71,11 @@ export function subscribeConversations(uid, callback) {
   if (!conversationListeners.has(uid)) conversationListeners.set(uid, new Set())
   conversationListeners.get(uid).add(callback)
   callback(conversationsFor(uid))
+  if (!conversations.some((conversation) => conversation.id === 'general')) {
+    getOrCreateGeneralConversation(uid).catch((error) =>
+      console.error('[localMessageService] Không thể khởi tạo tin nhắn chung:', error),
+    )
+  }
 
   return () => {
     conversationListeners.get(uid)?.delete(callback)
@@ -79,6 +90,56 @@ export function subscribeMessages(conversationId, callback) {
   return () => {
     messageListeners.get(conversationId)?.delete(callback)
   }
+}
+
+export async function getOrCreateGeneralConversation(uid) {
+  const existing = conversations.find((conversation) => conversation.id === 'general')
+  if (existing) return structuredClone(existing)
+
+  const now = new Date().toISOString()
+  const conversation = {
+    id: 'general',
+    type: 'group',
+    conversationType: 'general',
+    name: 'Tin nhắn chung',
+    participantIds: [],
+    participants: [],
+    createdBy: uid,
+    lastMessage: null,
+    lastMessageAt: now,
+    createdAt: now,
+    updatedAt: now,
+  }
+  conversations = [conversation, ...conversations]
+  persistConversations()
+  emitAllConversations()
+  return structuredClone(conversation)
+}
+
+export async function createTeamConversation(department, creatorId) {
+  if (!department?.id || !creatorId) throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+
+  const id = `team_${department.id}`
+  const existing = conversations.find((conversation) => conversation.id === id)
+  if (existing) return structuredClone(existing)
+
+  const now = new Date().toISOString()
+  const conversation = {
+    id,
+    type: 'group',
+    conversationType: 'team',
+    departmentId: department.id,
+    name: department.name,
+    participantIds: [],
+    participants: [],
+    createdBy: creatorId,
+    lastMessageAt: now,
+    createdAt: now,
+    updatedAt: now,
+  }
+  conversations = [conversation, ...conversations]
+  persistConversations()
+  return structuredClone(conversation)
 }
 
 function directConversationId(uidA, uidB) {
@@ -135,6 +196,7 @@ export async function sendMessage({ conversationId, participantIds, senderId, te
 
   conversations = conversations.map((conversation) => {
     if (conversation.id !== conversationId) return conversation
+    if (conversation.conversationType === 'team') return conversation
 
     const nextUnreadCounts = { ...conversation.unreadCounts }
     participantIds
@@ -155,7 +217,8 @@ export async function sendMessage({ conversationId, participantIds, senderId, te
 
   emitMessages(conversationId)
   const updated = conversations.find((conversation) => conversation.id === conversationId)
-  if (updated) notifyParticipants(updated)
+  if (updated?.conversationType === 'general') emitAllConversations()
+  else if (updated) notifyParticipants(updated)
 
   return structuredClone(message)
 }
@@ -165,6 +228,7 @@ export async function markConversationRead(conversationId, uid) {
 
   conversations = conversations.map((conversation) => {
     if (conversation.id !== conversationId) return conversation
+    if (['general', 'team'].includes(conversation.conversationType)) return conversation
 
     return {
       ...conversation,

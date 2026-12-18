@@ -74,6 +74,11 @@ export default function NhanSuPage() {
   const [addMemberDepartment, setAddMemberDepartment] = useState(null)
   const [deletingProfile, setDeletingProfile] = useState(null)
   const [deletingProfileBusy, setDeletingProfileBusy] = useState(false)
+  const deletingDepartmentMemberCount = deletingDepartment
+    ? profiles.filter((profile) =>
+        getUserDepartmentIds(profile).includes(deletingDepartment.id),
+      ).length
+    : 0
 
   const handleSavePersonnel = async (patch) => {
     if (!selectedProfile) return
@@ -241,6 +246,8 @@ export default function NhanSuPage() {
             ) : (
               <PersonnelList
                 profiles={visibleProfiles}
+                departments={departments}
+                departmentsLoading={departmentsLoading}
                 onOpenProfile={(profile) => setSelectedProfileId(profile.id)}
               />
             )}
@@ -316,10 +323,10 @@ export default function NhanSuPage() {
             onClose={() => !deletingBusy && setDeletingDepartment(null)}
             onConfirm={handleDeleteDepartment}
             busy={deletingBusy}
-            title="Xóa phòng ban?"
+            title="Xóa bộ phận?"
             description={
               deletingDepartment
-                ? `“${deletingDepartment.name}” sẽ bị xóa. Nhân sự đang thuộc phòng ban này sẽ chuyển sang “Chưa phân bổ” — không xóa hay mất dữ liệu nhân sự.`
+                ? `“${deletingDepartment.name}” sẽ bị xóa. ${deletingDepartmentMemberCount} hồ sơ đang tham chiếu tới bộ phận này; các trường bộ phận trên hồ sơ sẽ được giữ nguyên để tránh ghi hàng loạt. Trong Cơ cấu tổ chức, người không còn bộ phận hợp lệ khác sẽ hiển thị ở “Chưa phân bổ”.`
                 : undefined
             }
             confirmLabel="Xóa"

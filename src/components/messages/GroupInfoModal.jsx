@@ -4,7 +4,7 @@ import ConfirmDialog from '../ConfirmDialog'
 import Avatar from '../Avatar'
 import Icon from '../Icon'
 import useUserProfiles from '../../utils/useUserProfiles'
-import { toPersonRef } from '../../services/userService'
+import { getUserDepartmentIds, toPersonRef } from '../../services/userService'
 import cx from '../../utils/cx'
 
 const MAX_NAME_LENGTH = 100
@@ -36,8 +36,9 @@ export default function GroupInfoModal({
   const [pendingRemoveId, setPendingRemoveId] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const isTeam = conversation?.conversationType === 'team'
 
-  const { profiles, loading } = useUserProfiles(open && mode === 'add')
+  const { profiles, loading, reload } = useUserProfiles(open && (mode === 'add' || isTeam))
 
   useEffect(() => {
     if (!open) {
@@ -61,8 +62,14 @@ export default function GroupInfoModal({
   }, [mode, conversation?.name, conversation?.description, conversation?.photoURL])
 
   const memberIds = useMemo(
-    () => new Set((conversation?.participants ?? []).map((person) => person.id)),
-    [conversation],
+    () => new Set(
+      isTeam
+        ? profiles
+            .filter((profile) => getUserDepartmentIds(profile).includes(conversation?.departmentId))
+            .map((profile) => profile.id)
+        : (conversation?.participants ?? []).map((person) => person.id),
+    ),
+    [conversation, isTeam, profiles],
   )
 
   const addableProfiles = useMemo(
@@ -81,7 +88,12 @@ export default function GroupInfoModal({
 
   if (!conversation) return null
 
-  const members = conversation.participants ?? []
+  const members = isTeam
+    ? profiles
+        .filter((profile) => getUserDepartmentIds(profile).includes(conversation.departmentId))
+        .map((profile) => toPersonRef(profile))
+    : conversation.participants ?? []
+  const canEditGroup = canManage && !isTeam
 
   const toggleSelected = (id) => {
     setSelectedIds((current) =>
@@ -119,6 +131,7 @@ export default function GroupInfoModal({
     setError('')
     try {
       await onAddMembers(newMembers)
+      await reload()
       setMode('view')
       setSelectedIds([])
       setKeyword('')
@@ -135,6 +148,7 @@ export default function GroupInfoModal({
     setError('')
     try {
       await onRemoveMember(pendingRemoveId)
+      await reload()
       setPendingRemoveId(null)
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : 'Không thể xóa thành viên.')
@@ -159,11 +173,18 @@ export default function GroupInfoModal({
             <div className="group-info-header">
               <Avatar name={conversation.name} photoURL={conversation.photoURL} size="lg" />
               {conversation.description && <p className="group-info-description">{conversation.description}</p>}
+              {isTeam && conversation.managerName && (
+                <p className="group-info-description">
+                  Leader: {conversation.managerName}
+                </p>
+              )}
             </div>
 
             <div className="group-info-members">
               {members.map((person) => {
                 const isCreator = person.id === conversation.createdBy
+                const isLeader = isTeam && person.id === conversation.managerId
+                const canRemove = canManage && (isTeam ? !isLeader : !isCreator)
                 return (
                   <div key={person.id} className="group-info-member">
                     <Avatar name={person.name} photoURL={person.photoURL} initials={person.initials} size="md" />
@@ -174,10 +195,10 @@ export default function GroupInfoModal({
                       </span>
                       {person.email && <span className="group-info-member-email muted">{person.email}</span>}
                     </span>
-                    <span className={cx('group-info-role', isCreator && 'group-info-role-admin')}>
-                      {isCreator ? 'Admin' : 'Thành viên'}
+                    <span className={cx('group-info-role', isCreator && !isTeam && 'group-info-role-admin')}>
+                      {isTeam ? (isLeader ? 'Leader' : 'Thành viên') : isCreator ? 'Admin' : 'Thành viên'}
                     </span>
-                    {canManage && !isCreator && (
+                    {canRemove && (
                       <button
                         type="button"
                         className="icon-btn group-info-remove-btn"
@@ -195,14 +216,22 @@ export default function GroupInfoModal({
 
             {canManage && (
               <div className="group-info-actions">
-                <button type="button" className="btn btn-secondary" onClick={() => setMode('edit')}>
-                  Quản lý nhóm
-                </button>
+                {canEditGroup && (
+                  <button type="button" className="btn btn-secondary" onClick={() => setMode('edit')}>
+                    Quản lý nhóm
+                  </button>
+                )}
                 <button type="button" className="btn btn-secondary" onClick={() => setMode('add')}>
                   <Icon name="plus" size={14} />
                   Thêm thành viên
                 </button>
               </div>
+            )}
+
+            {isTeam && canManage && (
+              <p className="group-info-description">
+                Thêm hoặc gỡ thành viên sẽ đồng bộ membership của bộ phận. Người bị gỡ mất quyền đọc và gửi tin nhắn team.
+              </p>
             )}
           </div>
         )}
@@ -305,6 +334,12 @@ export default function GroupInfoModal({
                 )
               })}
             </div>
+
+            {isTeam && (
+              <p className="group-info-description">
+                Người được thêm sẽ đồng thời thuộc bộ phận này trong danh sách nhân sự.
+              </p>
+            )}
 
             {error && <p className="create-group-error">{error}</p>}
 

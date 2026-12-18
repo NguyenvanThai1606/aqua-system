@@ -61,7 +61,7 @@ export default function OrgChart({
         <div className="personnel-org-toolbar">
           <button type="button" className="btn btn-primary" onClick={onAddDepartment}>
             <Icon name="plus" size={16} />
-            Thêm phòng ban
+            Thêm bộ phận
           </button>
         </div>
       )}
@@ -74,6 +74,14 @@ export default function OrgChart({
             const employees = profiles.filter((profile) =>
               getUserDepartmentIds(profile).includes(department.id),
             )
+            const manager = profiles.find((profile) => profile.id === department.managerId)
+            const managerName =
+              department.managerName?.trim() ||
+              (manager
+                ? displayNameOf(manager)
+                : department.managerId
+                  ? department.managerId
+                  : 'Chưa chọn')
 
             return (
               <section key={department.id} className="personnel-org-card">
@@ -81,6 +89,9 @@ export default function OrgChart({
                   <div>
                     <h3 className="personnel-org-card-title">{department.name}</h3>
                     <span className="personnel-org-card-count">{employees.length} nhân sự</span>
+                    <p className="personnel-org-card-leader">
+                      <strong>Leader:</strong> {managerName}
+                    </p>
                   </div>
 
                   {canManage && (

@@ -8,15 +8,17 @@
  * Đọc mở cho mọi user đã đăng nhập (phục vụ tab "Cơ cấu tổ chức" cho tất cả),
  * ghi (tạo/sửa/xóa) chỉ admin — enforced ở `firestore.rules`, không chỉ ở
  * đây. Xem thêm `services/userService.js` — nhân viên liên kết với phòng
- * ban bằng `departmentId` (uid thật của document phòng ban), không dùng dữ
- * liệu giả.
+ * ban bằng `departmentIds` (các uid thật của document phòng ban), với
+ * `departmentId`/`departmentName` được giữ làm mirror tương thích ngược.
  */
 
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocs, runTransaction } from 'firebase/firestore'
 import { getDb } from '../lib/firebase'
 import { timestampToIso, toFirestorePayload, wrapFirestoreError } from './firestoreUtils'
+import { getDepartmentMembershipPatch, getUserDepartmentIds } from './userService'
 
 const COLLECTION = 'departments'
+const USERS_COLLECTION = 'users'
 
 function newId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -50,6 +52,32 @@ function getDbOrThrow() {
   return db
 }
 
+async function ensureLeaderMembership(transaction, db, department) {
+  if (!department.managerId) return
+
+  const userRef = doc(db, USERS_COLLECTION, department.managerId)
+  const userSnapshot = await transaction.get(userRef)
+  if (!userSnapshot.exists()) {
+    throw new Error(`Không tìm thấy hồ sơ Leader ${department.managerId}.`)
+  }
+
+  const profile = { id: userSnapshot.id, ...userSnapshot.data() }
+  const departmentIds = getUserDepartmentIds(profile)
+  if (departmentIds.includes(department.id)) return
+  if (departmentIds.length >= 100) {
+    throw new Error('Không thể thêm Leader: nhân sự đã thuộc tối đa 100 bộ phận.')
+  }
+
+  transaction.update(userRef, {
+    ...getDepartmentMembershipPatch(
+      [...departmentIds, department.id],
+      [department],
+      profile.departmentName ?? null,
+    ),
+    updatedAt: department.updatedAt,
+  })
+}
+
 /** Danh sách toàn bộ phòng ban — mọi user đã đăng nhập đọc được (Phase 10). */
 export async function listDepartments() {
   const db = getDbOrThrow()
@@ -77,9 +105,18 @@ export async function createDepartment(data) {
   }
 
   try {
-    await setDoc(doc(db, COLLECTION, department.id), toFirestorePayload(department))
+    await runTransaction(db, async (transaction) => {
+      await ensureLeaderMembership(transaction, db, department)
+      transaction.set(doc(db, COLLECTION, department.id), toFirestorePayload(department))
+    })
     return structuredClone(department)
   } catch (error) {
+    if (
+      error.message?.startsWith('Không tìm thấy hồ sơ Leader') ||
+      error.message?.startsWith('Không thể thêm Leader:')
+    ) {
+      throw error
+    }
     throw wrapFirestoreError(error, 'createDepartment')
   }
 }
@@ -90,19 +127,30 @@ export async function updateDepartment(id, data) {
   const ref = doc(db, COLLECTION, id)
 
   try {
-    const snapshot = await getDoc(ref)
-    if (!snapshot.exists()) throw new Error(`Không tìm thấy phòng ban ${id}`)
+    const updated = await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref)
+      if (!snapshot.exists()) throw new Error(`Không tìm thấy phòng ban ${id}`)
 
-    const current = fromFirestore(snapshot)
-    const updated = {
-      ...current,
-      ...normalize({ ...current, ...data }),
-      updatedAt: new Date().toISOString(),
-    }
-    await updateDoc(ref, toFirestorePayload(updated))
+      const current = fromFirestore(snapshot)
+      const next = {
+        ...current,
+        ...normalize({ ...current, ...data }),
+        updatedAt: new Date().toISOString(),
+      }
+
+      await ensureLeaderMembership(transaction, db, next)
+      transaction.update(ref, toFirestorePayload(next))
+      return next
+    })
     return structuredClone(updated)
   } catch (error) {
-    if (error.message?.startsWith('Không tìm thấy')) throw error
+    if (
+      error.message?.startsWith('Không tìm thấy phòng ban') ||
+      error.message?.startsWith('Không tìm thấy hồ sơ Leader') ||
+      error.message?.startsWith('Không thể thêm Leader:')
+    ) {
+      throw error
+    }
     throw wrapFirestoreError(error, 'updateDepartment')
   }
 }
@@ -110,10 +158,9 @@ export async function updateDepartment(id, data) {
 /**
  * [Chỉ admin — enforced bởi Firestore Rules] Xóa phòng ban.
  *
- * KHÔNG tự động gỡ `departmentId` khỏi các nhân viên đang thuộc phòng ban
- * này — nhân viên đó sẽ hiển thị ở nhóm "Chưa phân bổ" trong Cơ cấu tổ
- * chức (xem `pages/NhanSuPage.jsx`) cho tới khi admin gán lại phòng ban
- * khác. Không xóa/hỏng dữ liệu hồ sơ nhân viên.
+ * KHÔNG tự động gỡ membership khỏi hồ sơ nhân viên — tránh ghi hàng loạt
+ * hồ sơ trong một thao tác xóa. Các ID không còn hợp lệ sẽ không được
+ * OrgChart tính là membership của phòng ban hiện hữu.
  */
 export async function deleteDepartment(id) {
   const db = getDbOrThrow()

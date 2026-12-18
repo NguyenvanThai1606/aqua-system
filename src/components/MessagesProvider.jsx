@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MessagesContext } from '../utils/messagesContext'
 import { useAuth } from '../utils/authContext'
 import { useNotifications } from '../utils/notificationsContext'
-import { toPersonRef } from '../services/userService'
+import { toPersonRef, updateDepartmentMemberships } from '../services/userService'
 import * as messageService from '../services/messageService'
 
 /**
@@ -63,8 +63,10 @@ export default function MessagesProvider({ children }) {
 
   const markRead = useCallback((conversationId) => {
     if (!user) return Promise.resolve()
+    const conversation = conversations.find((item) => item.id === conversationId)
+    if (['general', 'team'].includes(conversation?.conversationType)) return Promise.resolve()
     return messageService.markConversationRead(conversationId, user.uid)
-  }, [user])
+  }, [conversations, user])
 
   // ---- Chat nhóm (Phase 12.x) ----------------------------------------
   // Quyền admin thật sự vẫn được enforce ở Firestore Rules — các hàm này
@@ -117,22 +119,45 @@ export default function MessagesProvider({ children }) {
     [user, notifyGroupAdded],
   )
 
+  const createTeamConversation = useCallback(
+    async (department) => {
+      if (!user) throw new Error('Bạn cần đăng nhập để tạo tin nhắn team.')
+      return messageService.createTeamConversation(department, user.uid)
+    },
+    [user],
+  )
+
   const updateGroup = useCallback((conversationId, patch) => {
     return messageService.updateGroupConversation(conversationId, patch)
   }, [])
 
   const addGroupMembers = useCallback(
     async (conversation, members) => {
+      if (conversation.conversationType === 'team') {
+        if (!user) throw new Error('Bạn cần đăng nhập để quản lý thành viên.')
+        return updateDepartmentMemberships(
+          members.map((member) => member.id),
+          conversation.departmentId,
+          'add',
+          user.uid,
+        )
+      }
+
       const result = await messageService.addGroupParticipants(conversation, members)
       notifyGroupAdded(conversation, members)
       return result
     },
-    [notifyGroupAdded],
+    [notifyGroupAdded, user],
   )
 
   const removeGroupMember = useCallback((conversation, uid) => {
+    if (conversation.conversationType === 'team') {
+      if (!user) throw new Error('Bạn cần đăng nhập để quản lý thành viên.')
+      return updateDepartmentMemberships([uid], conversation.departmentId, 'remove', user.uid)
+    }
+
     return messageService.removeGroupParticipant(conversation, uid)
-  }, [])
+  }, [user])
 
   const unreadTotal = useMemo(() => {
     if (!user) return 0
@@ -147,6 +172,7 @@ export default function MessagesProvider({ children }) {
       startConversation,
       markRead,
       createGroup,
+      createTeamConversation,
       updateGroup,
       addGroupMembers,
       removeGroupMember,
@@ -158,6 +184,7 @@ export default function MessagesProvider({ children }) {
       startConversation,
       markRead,
       createGroup,
+      createTeamConversation,
       updateGroup,
       addGroupMembers,
       removeGroupMember,

@@ -73,9 +73,8 @@ export async function updateDepartment(id, data) {
 }
 
 /**
- * KHÔNG tự động gỡ `departmentId` khỏi các nhân viên đang thuộc phòng ban
- * này — khớp đúng hành vi của `firestoreDepartmentService.deleteDepartment()`
- * (nhân viên rơi vào nhóm "Chưa phân bổ" cho tới khi admin gán lại).
+ * KHÔNG tự động gỡ membership khỏi hồ sơ nhân viên — khớp hành vi của
+ * `firestoreDepartmentService.deleteDepartment()`.
  */
 export async function deleteDepartment(id) {
   store = store.filter((department) => department.id !== id)

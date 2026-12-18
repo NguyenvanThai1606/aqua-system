@@ -14,6 +14,8 @@ const backend = isFirebaseConfigured() ? firestoreBackend : localBackend
 
 export const subscribeConversations = backend.subscribeConversations
 export const subscribeMessages = backend.subscribeMessages
+export const getOrCreateGeneralConversation = backend.getOrCreateGeneralConversation
+export const createTeamConversation = backend.createTeamConversation
 export const getOrCreateDirectConversation = backend.getOrCreateDirectConversation
 export const sendMessage = backend.sendMessage
 export const markConversationRead = backend.markConversationRead

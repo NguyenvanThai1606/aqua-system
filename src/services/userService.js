@@ -20,6 +20,7 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  runTransaction,
   setDoc,
   updateDoc,
 } from 'firebase/firestore'
@@ -281,6 +282,114 @@ export async function updatePersonnelProfile(uid, patch = {}) {
     return payload
   } catch (error) {
     throw wrapFirestoreError(error, 'updatePersonnelProfile')
+  }
+}
+
+/**
+ * Cập nhật đúng một membership phòng ban từ luồng quản lý Tin nhắn.
+ * Rules giới hạn Leader ở phòng ban mà họ quản lý; transaction bảo toàn
+ * các membership khác và đồng bộ các field legacy.
+ */
+export async function updateDepartmentMembership(uid, departmentId, action, actorId) {
+  const [profile] = await updateDepartmentMemberships([uid], departmentId, action, actorId)
+  return profile
+}
+
+export async function updateDepartmentMemberships(uids, departmentId, action, actorId) {
+  const uniqueUids = [...new Set((Array.isArray(uids) ? uids : []).filter(Boolean))]
+  if (!uniqueUids.length || !departmentId || !['add', 'remove'].includes(action) || !actorId) {
+    throw new Error('Thông tin cập nhật thành viên phòng ban không hợp lệ.')
+  }
+
+  const db = getDbOrThrow()
+  const departmentRef = doc(db, 'departments', departmentId)
+
+  try {
+    return await withTimeout(
+      runTransaction(db, async (transaction) => {
+        const departmentSnapshot = await transaction.get(departmentRef)
+        if (!departmentSnapshot.exists()) {
+          throw new Error('Không tìm thấy bộ phận được yêu cầu.')
+        }
+
+        const department = { id: departmentSnapshot.id, ...departmentSnapshot.data() }
+        const userRefs = uniqueUids.map((uid) => doc(db, COLLECTION, uid))
+        const userSnapshots = await Promise.all(userRefs.map((ref) => transaction.get(ref)))
+        const changes = userSnapshots.map((userSnapshot, index) => {
+          if (!userSnapshot.exists()) {
+            throw new Error(`Không tìm thấy hồ sơ nhân sự ${uniqueUids[index]}.`)
+          }
+
+          const profile = { id: userSnapshot.id, ...userSnapshot.data() }
+          const currentIds = getUserDepartmentIds(profile)
+          const isMember = currentIds.includes(departmentId)
+
+          if ((action === 'add' && isMember) || (action === 'remove' && !isMember)) {
+            return { profile, userRef: userRefs[index], nextIds: currentIds, changed: false }
+          }
+          if (action === 'add' && currentIds.length >= 100) {
+            throw new Error(`Nhân sự ${profile.displayName || profile.email || profile.id} đã thuộc tối đa 100 bộ phận.`)
+          }
+          if (action === 'remove' && department.managerId === profile.id) {
+            throw new Error('Leader cần được chuyển giao trước khi gỡ khỏi bộ phận.')
+          }
+
+          const nextIds = action === 'add'
+            ? [...currentIds, departmentId]
+            : currentIds.filter((id) => id !== departmentId)
+          return { profile, userRef: userRefs[index], nextIds, changed: true }
+        })
+
+        const firstDepartmentIds = [...new Set(
+          changes
+            .filter((change) => change.changed && change.nextIds[0] && change.nextIds[0] !== departmentId)
+            .map((change) => change.nextIds[0]),
+        )]
+        const firstDepartmentSnapshots = await Promise.all(
+          firstDepartmentIds.map((id) => transaction.get(doc(db, 'departments', id))),
+        )
+        const firstDepartments = new Map(
+          firstDepartmentSnapshots
+            .filter((snapshot) => snapshot.exists())
+            .map((snapshot) => [snapshot.id, { id: snapshot.id, ...snapshot.data() }]),
+        )
+        const updatedAt = new Date().toISOString()
+
+        return changes.map(({ profile, userRef, nextIds, changed }) => {
+          if (!changed) return profile
+
+          const firstId = nextIds[0] ?? null
+          const firstDepartment = firstId === departmentId
+            ? department
+            : firstDepartments.get(firstId)
+          const membershipPatch = getDepartmentMembershipPatch(
+            nextIds,
+            firstDepartment ? [firstDepartment] : [],
+            profile.departmentName ?? null,
+          )
+
+          transaction.update(userRef, {
+            ...membershipPatch,
+            departmentMembershipChange: { departmentId, action, actorId },
+            updatedAt,
+          })
+
+          return { ...profile, ...membershipPatch, updatedAt }
+        })
+      }),
+      PROFILE_WRITE_TIMEOUT_MS,
+      'Cập nhật thành viên bộ phận',
+    )
+  } catch (error) {
+    if (
+      error.message?.startsWith('Không tìm thấy hồ sơ nhân sự') ||
+      error.message?.startsWith('Không tìm thấy bộ phận') ||
+      error.message?.startsWith('Nhân sự ') ||
+      error.message?.startsWith('Leader cần được chuyển giao')
+    ) {
+      throw error
+    }
+    throw wrapFirestoreError(error, 'updateDepartmentMembership')
   }
 }
 

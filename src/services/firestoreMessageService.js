@@ -33,16 +33,20 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore'
 import { getDb } from '../lib/firebase'
+import { getUserDepartmentIds } from './userService'
 import { timestampToIso } from './firestoreUtils'
 
 const CONVERSATIONS = 'conversations'
 const MESSAGES = 'messages'
+const USERS = 'users'
+const DEPARTMENTS = 'departments'
 
 function getDbOrThrow() {
   const db = getDb()
@@ -60,6 +64,7 @@ function conversationFromSnapshot(snapshot) {
   return {
     id: snapshot.id,
     ...data,
+    exists: true,
     participantIds: Array.isArray(data.participantIds) ? data.participantIds : [],
     participants: Array.isArray(data.participants) ? data.participants : [],
     unreadCounts: data.unreadCounts ?? {},
@@ -93,21 +98,277 @@ function messageFromSnapshot(snapshot) {
  */
 export function subscribeConversations(uid, callback) {
   const db = getDbOrThrow()
-  const q = query(collection(db, CONVERSATIONS), where('participantIds', 'array-contains', uid))
+  const conversations = new Map()
+  const teamSubscriptions = new Map()
+  let profile = null
+  let departments = []
+  let generalCreationStarted = false
 
-  return onSnapshot(
-    q,
+  const emit = () => {
+    callback([...conversations.values()].sort((a, b) =>
+      (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''),
+    ))
+  }
+  const setConversation = (id, conversation) => {
+    if (conversation) conversations.set(id, conversation)
+    else conversations.delete(id)
+    emit()
+  }
+
+  const syncTeamSubscriptions = () => {
+    const departmentIds = new Set(getUserDepartmentIds(profile))
+    const relevantDepartments = departments.filter((department) =>
+      profile?.role === 'admin' ||
+      department.managerId === uid ||
+      departmentIds.has(department.id),
+    )
+    const relevantIds = new Set(relevantDepartments.map((department) => department.id))
+
+    teamSubscriptions.forEach((unsubscribe, departmentId) => {
+      if (relevantIds.has(departmentId)) return
+      unsubscribe()
+      teamSubscriptions.delete(departmentId)
+      setConversation(teamConversationId(departmentId), null)
+    })
+
+    relevantDepartments.forEach((department) => {
+      const canManageMembership = profile?.role === 'admin' || department.managerId === uid
+      const isMember = departmentIds.has(department.id)
+      const conversationId = teamConversationId(department.id)
+      const currentConversation = conversations.get(conversationId)
+
+      if (currentConversation?.exists) {
+        conversations.set(conversationId, {
+          ...currentConversation,
+          name: department.name,
+          description: department.description ?? '',
+          managerId: department.managerId ?? null,
+          managerName: department.managerName ?? null,
+          canReadMessages: isMember,
+          canManageMembership,
+        })
+      } else if (currentConversation) {
+        setConversation(
+          conversationId,
+          canManageMembership
+            ? {
+                ...currentConversation,
+                name: department.name,
+                description: department.description ?? '',
+                managerId: department.managerId ?? null,
+                managerName: department.managerName ?? null,
+                canManageMembership,
+              }
+            : null,
+        )
+      }
+
+      if (!teamSubscriptions.has(department.id)) {
+        const unsubscribe = onSnapshot(
+          doc(db, CONVERSATIONS, conversationId),
+          (snapshot) => {
+            const currentDepartment =
+              departments.find((item) => item.id === department.id) ?? department
+            const currentDepartmentIds = new Set(getUserDepartmentIds(profile))
+            const currentCanManage =
+              profile?.role === 'admin' || currentDepartment.managerId === uid
+
+            if (!snapshot.exists()) {
+              setConversation(
+                conversationId,
+                currentCanManage
+                  ? {
+                      id: conversationId,
+                      type: 'group',
+                      conversationType: 'team',
+                      departmentId: department.id,
+                      name: currentDepartment.name,
+                      description: currentDepartment.description ?? '',
+                      participantIds: [],
+                      participants: [],
+                      managerId: currentDepartment.managerId ?? null,
+                      managerName: currentDepartment.managerName ?? null,
+                      canReadMessages: false,
+                      canManageMembership: currentCanManage,
+                      exists: false,
+                    }
+                  : null,
+              )
+              return
+            }
+
+            const conversation = conversationFromSnapshot(snapshot)
+            if (
+              conversation.conversationType !== 'team' ||
+              conversation.departmentId !== department.id
+            ) {
+              console.error(
+                `[firestoreMessageService] Conversation ${conversationId} không khớp bộ phận.`,
+              )
+              setConversation(conversationId, null)
+              return
+            }
+
+            setConversation(conversationId, {
+              ...conversation,
+              name: currentDepartment.name,
+              description: currentDepartment.description ?? '',
+              managerId: currentDepartment.managerId ?? null,
+              managerName: currentDepartment.managerName ?? null,
+              canReadMessages: currentDepartmentIds.has(department.id),
+              canManageMembership: currentCanManage,
+            })
+          },
+          (error) => {
+            console.error(
+              `[firestoreMessageService] Không thể theo dõi team ${department.id}:`,
+              error,
+            )
+            setConversation(conversationId, null)
+          },
+        )
+        teamSubscriptions.set(department.id, unsubscribe)
+      }
+    })
+    emit()
+  }
+
+  const unsubscribeConversations = onSnapshot(
+    query(collection(db, CONVERSATIONS), where('participantIds', 'array-contains', uid)),
     (snapshot) => {
-      const list = snapshot.docs
-        .map(conversationFromSnapshot)
-        .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
-      callback(list)
+      const existingIds = new Set(snapshot.docs.map((item) => item.id))
+      conversations.forEach((conversation, id) => {
+        if (conversation.conversationType !== 'team' && id !== 'general' && !existingIds.has(id)) {
+          conversations.delete(id)
+        }
+      })
+      snapshot.docs.forEach((item) => conversations.set(item.id, conversationFromSnapshot(item)))
+      emit()
     },
-    (error) => {
-      console.error('[firestoreMessageService] subscribeConversations lỗi:', error)
-      callback([])
-    },
+    (error) => console.error('[firestoreMessageService] subscribeConversations lỗi:', error),
   )
+
+  const unsubscribeGeneral = onSnapshot(
+    doc(db, CONVERSATIONS, 'general'),
+    (snapshot) => {
+      if (snapshot.exists()) {
+        conversations.set(snapshot.id, conversationFromSnapshot(snapshot))
+        emit()
+      } else {
+        conversations.delete('general')
+        emit()
+        if (!generalCreationStarted) {
+          generalCreationStarted = true
+          getOrCreateGeneralConversation(uid).catch((error) =>
+            {
+              generalCreationStarted = false
+              console.error('[firestoreMessageService] Không thể khởi tạo tin nhắn chung:', error)
+            },
+          )
+        }
+      }
+    },
+    (error) => console.error('[firestoreMessageService] Không thể theo dõi tin nhắn chung:', error),
+  )
+
+  const unsubscribeProfile = onSnapshot(
+    doc(db, USERS, uid),
+    (snapshot) => {
+      profile = snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null
+      syncTeamSubscriptions()
+    },
+    (error) => console.error('[firestoreMessageService] Không thể theo dõi hồ sơ hiện tại:', error),
+  )
+
+  const unsubscribeDepartments = onSnapshot(
+    collection(db, DEPARTMENTS),
+    (snapshot) => {
+      departments = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+      syncTeamSubscriptions()
+    },
+    (error) => console.error('[firestoreMessageService] Không thể theo dõi danh sách bộ phận:', error),
+  )
+
+  return () => {
+    unsubscribeConversations()
+    unsubscribeGeneral()
+    unsubscribeProfile()
+    unsubscribeDepartments()
+    teamSubscriptions.forEach((unsubscribe) => unsubscribe())
+    teamSubscriptions.clear()
+  }
+}
+
+function teamConversationId(departmentId) {
+  return `team_${departmentId}`
+}
+
+/** Đảm bảo tồn tại một hội thoại chung duy nhất cho toàn hệ thống. */
+export async function getOrCreateGeneralConversation(uid) {
+  const db = getDbOrThrow()
+  const ref = doc(db, CONVERSATIONS, 'general')
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref)
+    if (snapshot.exists()) {
+      const existing = conversationFromSnapshot(snapshot)
+      if (existing.conversationType !== 'general') {
+        throw new Error('ID hội thoại chung đã được sử dụng cho loại hội thoại khác.')
+      }
+      return existing
+    }
+
+    const now = new Date().toISOString()
+    const conversation = {
+      type: 'group',
+      conversationType: 'general',
+      name: 'Tin nhắn chung',
+      participantIds: [],
+      participants: [],
+      createdBy: uid,
+      lastMessage: null,
+      lastMessageAt: now,
+      createdAt: now,
+      updatedAt: now,
+    }
+    transaction.set(ref, conversation)
+    return { id: ref.id, ...conversation, exists: true }
+  })
+}
+
+/** Tạo hoặc liên kết hội thoại team với đúng một bộ phận. */
+export async function createTeamConversation(department, creatorId) {
+  if (!department?.id || !creatorId) throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+
+  const db = getDbOrThrow()
+  const ref = doc(db, CONVERSATIONS, teamConversationId(department.id))
+
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref)
+    if (snapshot.exists()) {
+      const existing = conversationFromSnapshot(snapshot)
+      if (existing.conversationType !== 'team' || existing.departmentId !== department.id) {
+        throw new Error('ID hội thoại team đã được sử dụng cho bộ phận khác.')
+      }
+      return existing
+    }
+
+    const now = new Date().toISOString()
+    const conversation = {
+      type: 'group',
+      conversationType: 'team',
+      departmentId: department.id,
+      name: department.name,
+      participantIds: [],
+      participants: [],
+      createdBy: creatorId,
+      lastMessageAt: now,
+      createdAt: now,
+      updatedAt: now,
+    }
+    transaction.set(ref, conversation)
+    return { id: ref.id, ...conversation, exists: true }
+  })
 }
 
 /** Realtime tin nhắn của một cuộc trò chuyện, cũ → mới. */
@@ -167,7 +428,13 @@ export async function getOrCreateDirectConversation(me, other) {
  * `lastMessage`/`lastMessageAt`/`unreadCounts` trên conversation cha, để
  * danh sách cuộc trò chuyện không bao giờ "lệch" khỏi tin nhắn thật.
  */
-export async function sendMessage({ conversationId, participantIds, senderId, text, sendEmail = false }) {
+export async function sendMessage({
+  conversationId,
+  participantIds = [],
+  senderId,
+  text,
+  sendEmail = false,
+}) {
   const trimmed = text.trim()
   if (!trimmed) throw new Error('Nội dung tin nhắn không được để trống.')
 
@@ -176,6 +443,9 @@ export async function sendMessage({ conversationId, participantIds, senderId, te
 
   const messageRef = doc(collection(db, CONVERSATIONS, conversationId, MESSAGES))
   const conversationRef = doc(db, CONVERSATIONS, conversationId)
+  const conversationSnapshot = await getDoc(conversationRef)
+  if (!conversationSnapshot.exists()) throw new Error('Không tìm thấy cuộc trò chuyện.')
+  const conversationType = conversationSnapshot.data().conversationType
 
   const batch = writeBatch(db)
   batch.set(messageRef, {
@@ -185,6 +455,18 @@ export async function sendMessage({ conversationId, participantIds, senderId, te
     sendEmail: sendEmail === true,
     createdAt: now,
   })
+
+  if (['general', 'team'].includes(conversationType)) {
+    await batch.commit()
+    return {
+      id: messageRef.id,
+      conversationId,
+      senderId,
+      text: trimmed,
+      sendEmail: sendEmail === true,
+      createdAt: now,
+    }
+  }
 
   // Direct chat (Phase 12): `participantIds` luôn có đúng 1 người khác
   // ngoài senderId, nên vòng lặp dưới đây tương đương hệt hành vi cũ
@@ -218,7 +500,11 @@ export async function markConversationRead(conversationId, uid) {
   const db = getDbOrThrow()
   const now = new Date().toISOString()
 
-  await updateDoc(doc(db, CONVERSATIONS, conversationId), {
+  const conversationRef = doc(db, CONVERSATIONS, conversationId)
+  const snapshot = await getDoc(conversationRef)
+  if (!snapshot.exists() || ['general', 'team'].includes(snapshot.data().conversationType)) return
+
+  await updateDoc(conversationRef, {
     [`unreadCounts.${uid}`]: 0,
     [`lastReadAt.${uid}`]: now,
     updatedAt: now,

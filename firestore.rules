@@ -137,6 +137,34 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function departmentIdsOf(data) {
+      return data.keys().hasAny(['departmentIds']) && data.departmentIds is list
+        ? data.departmentIds
+        : (data.keys().hasAny(['departmentId']) && data.departmentId is string
+          ? [data.departmentId]
+          : []);
+    }
+
+    function isDepartmentMember(uid, departmentId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && exists(/databases/$(database)/documents/departments/$(departmentId))
+        && departmentId in departmentIdsOf(
+          get(/databases/$(database)/documents/users/$(uid)).data
+        );
+    }
+
+    function isDepartmentManager(departmentId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/departments/$(departmentId))
+        && get(/databases/$(database)/documents/departments/$(departmentId)).data.managerId
+          == request.auth.uid;
+    }
+
+    function canManageDepartmentMembership(departmentId) {
+      return isAdmin() || isDepartmentManager(departmentId);
+    }
+
     function hasPermission(permission) {
       return isSignedIn()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
@@ -203,8 +231,67 @@ service cloud.firestore {
                 && data.employmentStatus in ['active', 'on_leave', 'resigned']));
       }
 
-      // Đọc: chính chủ luôn đọc được hồ sơ của mình; đọc hồ sơ MỘT người
-      // khác cụ thể (get) chỉ dành cho admin.
+      function isValidDepartmentMembershipChange() {
+        let change = request.resource.data.departmentMembershipChange;
+        let departmentId = change.departmentId;
+        let action = change.action;
+        let oldIds = departmentIdsOf(resource.data);
+        let newIds = request.resource.data.departmentIds;
+        let oldSet = oldIds.toSet();
+        let newSet = newIds.toSet();
+
+        return change is map
+          && change.keys().hasOnly(['departmentId', 'action', 'actorId'])
+          && departmentId is string
+          && action in ['add', 'remove']
+          && change.actorId == request.auth.uid
+          && exists(/databases/$(database)/documents/departments/$(departmentId))
+          && canManageDepartmentMembership(departmentId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'departmentIds',
+              'departmentId',
+              'departmentName',
+              'departmentMembershipChange',
+              'updatedAt'
+            ])
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.displayName == resource.data.displayName
+          && request.resource.data.photoURL == resource.data.photoURL
+          && request.resource.data.updatedAt is string
+          && newIds is list
+          && newIds.size() <= 100
+          && newSet.size() == newIds.size()
+          && request.resource.data.departmentId == (newIds.size() > 0 ? newIds[0] : null)
+          && isValidPersonnelPatch(request.resource.data)
+          && (
+            (
+              action == 'add'
+              && !(departmentId in oldSet)
+              && departmentId in newSet
+              && oldSet.difference(newSet).size() == 0
+              && newSet.difference(oldSet).hasOnly([departmentId])
+              && newIds.size() == oldIds.size() + 1
+            )
+            ||
+            (
+              action == 'remove'
+              && departmentId in oldSet
+              && !(departmentId in newSet)
+              && oldSet.difference(newSet).hasOnly([departmentId])
+              && newSet.difference(oldSet).size() == 0
+              && oldIds.size() == newIds.size() + 1
+              && get(/databases/$(database)/documents/departments/$(departmentId)).data.managerId
+                != userId
+            )
+          );
+      }
+
+      // Đọc hồ sơ: mọi tài khoản đã đăng nhập có thể lấy document cụ thể,
+      // giống quyền list danh bạ nội bộ bên dưới. Việc này cần cho
+      // transaction đồng bộ membership; quyền ghi vẫn bị khóa riêng ở dưới.
       //
       // Liệt kê toàn bộ (list) — Phase 7: không chỉ trang Quản lý người
       // dùng (admin) mới cần danh sách này nữa. Bộ lọc "Người phụ trách"
@@ -216,7 +303,7 @@ service cloud.firestore {
       // một danh bạ nhân sự), còn việc ĐỔI role vẫn tuyệt đối chỉ admin
       // (xem `allow update` bên dưới) — không có gì ở đây cho phép user
       // thường tự sửa hồ sơ người khác hay leo thang quyền.
-      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow get: if isSignedIn();
       allow list: if isSignedIn();
 
       // Tạo hồ sơ lần đầu: chỉ chính chủ, và role phải là 'user'.
@@ -314,6 +401,10 @@ service cloud.firestore {
               request.resource.data.departmentId == request.resource.data.departmentIds[0]
             )
           )
+        ) ||
+        (
+          isSignedIn() &&
+          isValidDepartmentMembershipChange()
         )
       );
 
@@ -597,13 +688,10 @@ service cloud.firestore {
     // quản lý — xem ghi chú "Phase 12.x" ở phần đầu file.
     //
     // Đọc vẫn giữ nguyên NGUYÊN TẮC BẢO MẬT của Phase 12 cho CẢ group:
-    // không nhánh nào ở đây gọi `isAdmin()` để MỞ RỘNG quyền đọc — một
-    // cuộc trò chuyện/tin nhắn (direct hay group) chỉ đọc được bởi CHÍNH
-    // những người có mặt trong `participantIds`. Admin CÓ dùng `isAdmin()`
-    // nhưng CHỈ ở nhánh ghi (create/update) để xác định "được phép TẠO/
-    // QUẢN LÝ nhóm hay không" — không dùng để mở rộng quyền ĐỌC. Admin
-    // không phải participant của một group vẫn KHÔNG đọc được group đó,
-    // giống hệt tinh thần Phase 12 với direct chat.
+    // Chat cũ (direct/group) vẫn giới hạn theo participantIds. Tin nhắn
+    // chung mở cho user đã đăng nhập; team metadata chỉ dành cho thành
+    // viên, Admin hoặc Leader quản lý. Admin/Leader không phải thành viên
+    // KHÔNG được đọc subcollection messages của team.
     match /conversations/{conversationId} {
       // Chat 1–1: đúng 2 participant, id tài liệu BẮT BUỘC là
       // `dm_{uidNhỏHơn}_{uidLớnHơn}` (so sánh chuỗi trên chính 2 uid đã
@@ -625,8 +713,23 @@ service cloud.firestore {
       // xảy ra khi mở lại conversation đã có, vì khi đó `resource` khác
       // `null`). Cho phép đọc khi `resource == null` không lộ dữ liệu gì
       // — không có gì để đọc — nên không nới lỏng bảo mật.
-      allow read: if isSignedIn() &&
-        (resource == null || request.auth.uid in resource.data.participantIds);
+      allow read: if isSignedIn() && (
+        resource == null ||
+        (
+          resource.data.keys().hasAny(['conversationType']) &&
+          resource.data.conversationType == 'general'
+        ) ||
+        (
+          resource.data.keys().hasAny(['conversationType']) &&
+          resource.data.conversationType == 'team' &&
+          (
+            isAdmin() ||
+            isDepartmentManager(resource.data.departmentId) ||
+            isDepartmentMember(request.auth.uid, resource.data.departmentId)
+          )
+        ) ||
+        request.auth.uid in resource.data.participantIds
+      );
 
       // [MỚI] Validate `description` (tùy chọn, luôn được client gửi dưới
       // dạng chuỗi rỗng '' nếu không nhập — KHÔNG dùng `null`/thiếu field,
@@ -647,11 +750,73 @@ service cloud.firestore {
           // Chat 1–1 (Phase 12 — giữ nguyên 100%, không sửa nhánh này).
           (
             request.resource.data.type == 'direct' &&
+            !request.resource.data.keys().hasAny(['conversationType']) &&
             request.resource.data.participantIds is list &&
             request.resource.data.participantIds.size() == 2 &&
             request.resource.data.participantIds[0] < request.resource.data.participantIds[1] &&
             conversationId == 'dm_' + request.resource.data.participantIds[0] + '_' + request.resource.data.participantIds[1] &&
             request.auth.uid in request.resource.data.participantIds
+          )
+          ||
+          (
+            conversationId == 'general' &&
+            request.resource.data.type == 'group' &&
+            request.resource.data.conversationType == 'general' &&
+            request.resource.data.keys().hasOnly([
+              'type',
+              'conversationType',
+              'name',
+              'participantIds',
+              'participants',
+              'createdBy',
+              'lastMessage',
+              'lastMessageAt',
+              'createdAt',
+              'updatedAt'
+            ]) &&
+            request.resource.data.name == 'Tin nhắn chung' &&
+            request.resource.data.participantIds is list &&
+            request.resource.data.participantIds.size() == 0 &&
+            request.resource.data.participants is list &&
+            request.resource.data.participants.size() == 0 &&
+            request.resource.data.createdBy == request.auth.uid &&
+            request.resource.data.lastMessage == null &&
+            request.resource.data.lastMessageAt is string &&
+            request.resource.data.createdAt is string &&
+            request.resource.data.updatedAt is string
+          )
+          ||
+          (
+            request.resource.data.keys().hasAny(['conversationType']) &&
+            request.resource.data.conversationType == 'team' &&
+            request.resource.data.keys().hasOnly([
+              'type',
+              'conversationType',
+              'departmentId',
+              'name',
+              'participantIds',
+              'participants',
+              'createdBy',
+              'lastMessageAt',
+              'createdAt',
+              'updatedAt'
+            ]) &&
+            request.resource.data.type == 'group' &&
+            request.resource.data.departmentId is string &&
+            conversationId == 'team_' + request.resource.data.departmentId &&
+            exists(/databases/$(database)/documents/departments/$(request.resource.data.departmentId)) &&
+            canManageDepartmentMembership(request.resource.data.departmentId) &&
+            request.resource.data.name is string &&
+            request.resource.data.name ==
+              get(/databases/$(database)/documents/departments/$(request.resource.data.departmentId)).data.name &&
+            request.resource.data.participantIds is list &&
+            request.resource.data.participantIds.size() == 0 &&
+            request.resource.data.participants is list &&
+            request.resource.data.participants.size() == 0 &&
+            request.resource.data.createdBy == request.auth.uid &&
+            request.resource.data.lastMessageAt is string &&
+            request.resource.data.createdAt is string &&
+            request.resource.data.updatedAt is string
           )
           ||
           // [MỚI — Phase 12.x] Chat nhóm — CHỈ admin được tạo. ID tài liệu
@@ -667,7 +832,10 @@ service cloud.firestore {
           // rỗng/null) nên không cần nhánh "field có thể thiếu".
           (
             isAdmin() &&
+            conversationId != 'general' &&
+            !conversationId.matches('^team_.*$') &&
             request.resource.data.type == 'group' &&
+            !request.resource.data.keys().hasAny(['conversationType']) &&
             request.resource.data.name is string &&
             request.resource.data.name.size() > 0 &&
             request.resource.data.name.size() <= 100 &&
@@ -709,6 +877,7 @@ service cloud.firestore {
       allow update: if isSignedIn() &&
         (
           (
+            !resource.data.keys().hasAny(['conversationType']) &&
             request.auth.uid in resource.data.participantIds &&
             request.resource.data.participantIds == resource.data.participantIds &&
             request.resource.data.type == resource.data.type &&
@@ -720,6 +889,7 @@ service cloud.firestore {
           ||
           (
             isAdmin() &&
+            !resource.data.keys().hasAny(['conversationType']) &&
             resource.data.type == 'group' &&
             request.auth.uid in resource.data.participantIds &&
             request.resource.data.type == resource.data.type &&
@@ -752,8 +922,22 @@ service cloud.firestore {
         function isConversationParticipant() {
           return isSignedIn() &&
             exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
-            request.auth.uid in
-              get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+            (
+              (
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.keys().hasAny(['conversationType']) &&
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.conversationType == 'general'
+              ) ||
+              (
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.keys().hasAny(['conversationType']) &&
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.conversationType == 'team' &&
+                isDepartmentMember(
+                  request.auth.uid,
+                  get(/databases/$(database)/documents/conversations/$(conversationId)).data.departmentId
+                )
+              ) ||
+              request.auth.uid in
+                get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+            );
         }
 
         allow read: if isConversationParticipant();

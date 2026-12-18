@@ -201,6 +201,16 @@
   color: var(--text-subtle);
 }
 
+.personnel-department-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.personnel-department-tag {
+  white-space: normal;
+}
+
 .personnel-actions {
   text-align: right;
   white-space: nowrap;
@@ -252,6 +262,16 @@
   margin-top: 2px;
   font-size: 12.5px;
   color: var(--text-muted);
+}
+
+.personnel-org-card-leader {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.personnel-org-card-leader strong {
+  color: var(--text);
 }
 
 .personnel-org-card-actions {

@@ -22,6 +22,7 @@ export default function MessagesPage() {
     startConversation,
     markRead,
     createGroup,
+    createTeamConversation,
     updateGroup,
     addGroupMembers,
     removeGroupMember,
@@ -43,10 +44,17 @@ export default function MessagesPage() {
   const activeConversation =
     conversations.find((conversation) => conversation.id === activeId) ??
     (pendingConversation?.id === activeId ? pendingConversation : null)
+  const activeIsTeam = activeConversation?.conversationType === 'team'
+  const activeCanReadMessages = Boolean(
+    activeConversation &&
+    activeConversation.canReadMessages !== false &&
+    activeConversation.exists !== false,
+  )
 
   useEffect(() => {
-    if (!activeId) {
+    if (!activeId || !activeConversation || !activeCanReadMessages) {
       setMessages([])
+      setMessagesLoading(false)
       return undefined
     }
 
@@ -57,7 +65,7 @@ export default function MessagesPage() {
     })
 
     return unsubscribe
-  }, [activeId, user?.uid])
+  }, [activeId, activeCanReadMessages, user?.uid])
 
   useEffect(() => {
     setActiveId(null)
@@ -65,6 +73,16 @@ export default function MessagesPage() {
     setMessages([])
     setMessagesLoading(false)
   }, [user?.uid])
+
+  useEffect(() => {
+    if (
+      activeId &&
+      pendingConversation?.id !== activeId &&
+      !conversations.some((conversation) => conversation.id === activeId)
+    ) {
+      setActiveId(null)
+    }
+  }, [activeId, conversations, pendingConversation])
 
   // Tin nhắn mới của người kia tới trong lúc đang mở cuộc trò chuyện này
   // → đánh dấu đã đọc ngay, không đợi user rời trang rồi quay lại.
@@ -133,6 +151,17 @@ export default function MessagesPage() {
     }
   }
 
+  const handleCreateTeamConversation = async () => {
+    if (!activeConversation || !activeIsTeam) return
+    try {
+      await createTeamConversation(activeConversation)
+    } catch (error) {
+      toast.error('Không thể tạo tin nhắn team', {
+        message: error instanceof Error ? error.message : 'Vui lòng thử lại.',
+      })
+    }
+  }
+
   const handleUpdateGroup = async (patch) => {
     if (!activeConversation) return
     try {
@@ -172,7 +201,13 @@ export default function MessagesPage() {
   const showList = !isDesktop ? !activeId : true
   const showThread = !isDesktop ? Boolean(activeId) : true
   const activeIsGroup = isGroupConversation(activeConversation)
-  const canManageActiveGroup = activeIsGroup && isAdmin
+  const canShowGroupInfo = activeIsGroup && activeConversation?.conversationType !== 'general'
+  const canManageActiveGroup =
+    activeIsGroup &&
+    activeConversation?.conversationType !== 'general' &&
+    (activeIsTeam
+      ? isAdmin || activeConversation.managerId === user?.uid
+      : isAdmin)
 
   return (
     <>
@@ -198,17 +233,49 @@ export default function MessagesPage() {
 
         {showThread &&
           (activeConversation ? (
-            <ConversationThread
-              conversation={activeConversation}
-              messages={messages}
-              loading={messagesLoading}
-              currentUid={user?.uid}
-              onSend={handleSend}
-              sending={sending}
-              onBack={handleBack}
-              showBack={!isDesktop}
-              onOpenGroupInfo={activeIsGroup ? () => setGroupInfoOpen(true) : undefined}
-            />
+            activeIsTeam && !activeCanReadMessages ? (
+              <div className="conversation-team-access">
+                {!isDesktop && (
+                  <button type="button" className="icon-btn" onClick={handleBack} aria-label="Quay lại danh sách">
+                    <Icon name="chevronLeft" size={18} />
+                  </button>
+                )}
+                <Icon name="employees" size={28} />
+                <h2>{activeConversation.name}</h2>
+                <p className="muted">
+                  Bạn không phải thành viên của bộ phận này nên không thể đọc hoặc gửi tin nhắn.
+                  {canManageActiveGroup && ' Bạn vẫn có thể quản lý membership.'}
+                </p>
+                {canManageActiveGroup && (
+                  <div className="conversation-team-access-actions">
+                    {!activeConversation.exists && (
+                      <button type="button" className="btn btn-primary" onClick={handleCreateTeamConversation}>
+                        Tạo tin nhắn team
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setGroupInfoOpen(true)}
+                    >
+                      Quản lý thành viên
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <ConversationThread
+                conversation={activeConversation}
+                messages={messages}
+                loading={messagesLoading}
+                currentUid={user?.uid}
+                onSend={handleSend}
+                sending={sending}
+                onBack={handleBack}
+                showBack={!isDesktop}
+                onOpenGroupInfo={canShowGroupInfo ? () => setGroupInfoOpen(true) : undefined}
+              />
+            )
           ) : (
             <div className="messages-empty">
               <span className="messages-empty-icon">
@@ -252,7 +319,7 @@ export default function MessagesPage() {
         />
       )}
 
-      {activeIsGroup && (
+      {canShowGroupInfo && (
         <GroupInfoModal
           open={groupInfoOpen}
           onClose={() => setGroupInfoOpen(false)}

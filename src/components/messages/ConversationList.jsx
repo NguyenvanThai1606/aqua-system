@@ -44,6 +44,60 @@ export default function ConversationList({
       return haystack.toLowerCase().includes(q)
     })
   }, [conversations, keyword, currentUid])
+  const generalConversations = filtered.filter((conversation) => conversation.conversationType === 'general')
+  const teamConversations = filtered.filter((conversation) => conversation.conversationType === 'team')
+  const otherConversations = filtered.filter(
+    (conversation) => !['general', 'team'].includes(conversation.conversationType),
+  )
+
+  const renderConversation = (conversation) => {
+    const title = getConversationTitle(conversation, currentUid)
+    const avatarProps = getConversationAvatarProps(conversation, currentUid)
+    const unread = unreadCountOf(conversation, currentUid)
+    const isMine = conversation.lastMessage?.senderId === currentUid
+    const isGroup = isGroupConversation(conversation)
+    const isTeam = conversation.conversationType === 'team'
+    const snippet = isTeam
+      ? !conversation.exists
+        ? 'Chưa thiết lập tin nhắn team'
+        : conversation.canReadMessages
+          ? 'Tin nhắn chỉ dành cho thành viên bộ phận'
+          : 'Quản lý thành viên • Nội dung dành cho thành viên'
+      : conversation.conversationType === 'general'
+        ? 'Trao đổi chung với mọi thành viên'
+      : conversation.lastMessage
+        ? `${isMine ? 'Bạn: ' : ''}${truncate(conversation.lastMessage.text, 42)}`
+        : 'Chưa có tin nhắn'
+
+    return (
+      <button
+        key={conversation.id}
+        type="button"
+        className={cx('conversation-item', conversation.id === activeId && 'conversation-item-active')}
+        onClick={() => onSelect(conversation.id)}
+      >
+        <Avatar {...avatarProps} size="md" />
+
+        <span className="conversation-item-body">
+          <span className="conversation-item-row">
+            <span className="conversation-item-name">
+              {isGroup && <Icon name="employees" size={13} className="conversation-item-group-icon" />}
+              {title}
+            </span>
+            <span className="conversation-item-time">
+              {isTeam ? '' : formatConversationTime(conversation.lastMessageAt)}
+            </span>
+          </span>
+          <span className="conversation-item-row">
+            <span className={cx('conversation-item-snippet', unread > 0 && 'conversation-item-snippet-unread')}>
+              {snippet}
+            </span>
+            {unread > 0 && <span className="conversation-unread-badge">{unread > 9 ? '9+' : unread}</span>}
+          </span>
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="conversation-list">
@@ -92,42 +146,26 @@ export default function ConversationList({
           </p>
         )}
 
-        {filtered.map((conversation) => {
-          const title = getConversationTitle(conversation, currentUid)
-          const avatarProps = getConversationAvatarProps(conversation, currentUid)
-          const unread = unreadCountOf(conversation, currentUid)
-          const isMine = conversation.lastMessage?.senderId === currentUid
-          const isGroup = isGroupConversation(conversation)
+        {!loading && generalConversations.length > 0 && (
+          <section className="conversation-section">
+            <h2 className="conversation-section-title">Tin nhắn chung</h2>
+            {generalConversations.map(renderConversation)}
+          </section>
+        )}
 
-          return (
-            <button
-              key={conversation.id}
-              type="button"
-              className={cx('conversation-item', conversation.id === activeId && 'conversation-item-active')}
-              onClick={() => onSelect(conversation.id)}
-            >
-              <Avatar {...avatarProps} size="md" />
+        {!loading && teamConversations.length > 0 && (
+          <section className="conversation-section">
+            <h2 className="conversation-section-title">Tin nhắn team</h2>
+            {teamConversations.map(renderConversation)}
+          </section>
+        )}
 
-              <span className="conversation-item-body">
-                <span className="conversation-item-row">
-                  <span className="conversation-item-name">
-                    {isGroup && <Icon name="employees" size={13} className="conversation-item-group-icon" />}
-                    {title}
-                  </span>
-                  <span className="conversation-item-time">{formatConversationTime(conversation.lastMessageAt)}</span>
-                </span>
-                <span className="conversation-item-row">
-                  <span className={cx('conversation-item-snippet', unread > 0 && 'conversation-item-snippet-unread')}>
-                    {conversation.lastMessage
-                      ? `${isMine ? 'Bạn: ' : ''}${truncate(conversation.lastMessage.text, 42)}`
-                      : 'Chưa có tin nhắn'}
-                  </span>
-                  {unread > 0 && <span className="conversation-unread-badge">{unread > 9 ? '9+' : unread}</span>}
-                </span>
-              </span>
-            </button>
-          )
-        })}
+        {!loading && otherConversations.length > 0 && (
+          <section className="conversation-section">
+            <h2 className="conversation-section-title">Tin nhắn riêng và nhóm</h2>
+            {otherConversations.map(renderConversation)}
+          </section>
+        )}
       </div>
     </div>
   )
