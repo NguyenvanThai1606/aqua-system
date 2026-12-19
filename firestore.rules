@@ -186,6 +186,35 @@ service cloud.firestore {
         && data.createdBy is string;
     }
 
+    function validPayrollEntry(data) {
+      return data.keys().hasAll([
+          'month', 'userId', 'userName', 'position', 'workContent',
+          'baseSalary', 'bonus', 'note', 'createdBy', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'month', 'userId', 'userName', 'position', 'workContent',
+          'baseSalary', 'bonus', 'note', 'createdBy', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.month is string
+        && data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && data.userId is string
+        && data.userId.size() > 0
+        && data.userName is string
+        && data.position is string
+        && data.workContent is string
+        && data.baseSalary is number
+        && data.baseSalary >= 0
+        && data.bonus is number
+        && data.bonus >= 0
+        && data.note is string
+        && data.createdBy is string
+        && data.updatedBy is string
+        && data.createdAt is string
+        && data.updatedAt is string;
+    }
+
     function validLaborCost(data) {
       return !data.keys().hasAny(['laborCost'])
         || (data.laborCost is number && data.laborCost >= 0);
@@ -536,6 +565,21 @@ service cloud.firestore {
       allow update: if hasPermission('timesheet.manage')
         && request.resource.data.createdBy == resource.data.createdBy
         && validAdjustment(request.resource.data);
+      allow delete: if hasPermission('timesheet.manage');
+    }
+
+    match /payrollEntries/{entryId} {
+      allow read: if hasPermission('timesheet.view');
+      allow create: if hasPermission('timesheet.manage')
+        && entryId == request.resource.data.month + '_' + request.resource.data.userId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && validPayrollEntry(request.resource.data);
+      allow update: if hasPermission('timesheet.manage')
+        && entryId == request.resource.data.month + '_' + request.resource.data.userId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedBy == request.auth.uid
+        && validPayrollEntry(request.resource.data);
       allow delete: if hasPermission('timesheet.manage');
     }
 

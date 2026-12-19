@@ -23,5 +23,20 @@
 .timesheet-form { display: grid; gap: 14px; }
 .timesheet-form-error { margin: 0; color: var(--danger); font-size: 13px; }
 .timesheet-state { padding: 24px; text-align: center; }
+.timesheet-payroll-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.timesheet-payroll-wrap { max-height: 70vh; }
+.timesheet-payroll-table { min-width: 1280px; }
+.timesheet-payroll-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.timesheet-payroll-table td { min-width: 110px; white-space: normal; vertical-align: top; }
+.timesheet-payroll-table td:first-child { white-space: nowrap; }
+.timesheet-payroll-table td:nth-child(2) { min-width: 180px; }
+.timesheet-payroll-table td:nth-child(2) small { display: block; margin-top: 4px; color: var(--text-subtle); }
+.timesheet-payroll-input { min-width: 110px; }
+.timesheet-payroll-textarea { min-width: 190px; min-height: 70px; resize: vertical; }
+.timesheet-payroll-empty { padding: 24px !important; color: var(--text-subtle) !important; text-align: center; }
+.timesheet-payroll-error { margin: 0 0 12px; color: var(--danger); }
+.timesheet-filters-payroll { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+.timesheet-filters-payroll > .field:nth-child(-n+3), .timesheet-filters-payroll > .field:nth-child(6), .timesheet-filters-payroll > .timesheet-reset { display: none; }
+.timesheet-payroll-hint { margin: -4px 0 12px; color: var(--text-subtle); font-size: 12px; }
 @media (max-width: 1000px) { .timesheet-summary-grid, .timesheet-chart-grid { grid-template-columns: repeat(2, 1fr); } .timesheet-filters { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 640px) { .timesheet-summary-grid, .timesheet-chart-grid, .timesheet-filters { grid-template-columns: 1fr; } .timesheet-tabs { width: 100%; overflow-x: auto; } .timesheet-tab { flex: 0 0 auto; } }
+@media (max-width: 640px) { .timesheet-summary-grid, .timesheet-chart-grid, .timesheet-filters { grid-template-columns: 1fr; } .timesheet-tabs { width: 100%; overflow-x: auto; } .timesheet-tab { flex: 0 0 auto; } .timesheet-payroll-toolbar { align-items: stretch; flex-direction: column; } .timesheet-payroll-toolbar .btn { align-self: flex-start; } }
