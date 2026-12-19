@@ -283,7 +283,7 @@ export function subscribeConversations(uid, callback) {
   const unsubscribeDepartments = onSnapshot(
     collection(db, DEPARTMENTS),
     (snapshot) => {
-      departments = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+      departments = snapshot.docs.map((item) => ({ ...item.data(), id: item.id }))
       syncTeamSubscriptions()
     },
     (error) => console.error('[firestoreMessageService] Không thể theo dõi danh sách bộ phận:', error),
@@ -342,9 +342,22 @@ export async function createTeamConversation(department, creatorId) {
 
   const db = getDbOrThrow()
   const ref = doc(db, CONVERSATIONS, teamConversationId(department.id))
+  const departmentRef = doc(db, DEPARTMENTS, department.id)
 
   return runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(ref)
+    const [snapshot, departmentSnapshot] = await Promise.all([
+      transaction.get(ref),
+      transaction.get(departmentRef),
+    ])
+    if (!departmentSnapshot.exists()) {
+      throw new Error('Không tìm thấy bộ phận được yêu cầu.')
+    }
+
+    const currentDepartment = departmentSnapshot.data()
+    if (typeof currentDepartment.name !== 'string') {
+      throw new Error('Bộ phận không có tên hợp lệ.')
+    }
+
     if (snapshot.exists()) {
       const existing = conversationFromSnapshot(snapshot)
       if (existing.conversationType !== 'team' || existing.departmentId !== department.id) {
@@ -357,8 +370,8 @@ export async function createTeamConversation(department, creatorId) {
     const conversation = {
       type: 'group',
       conversationType: 'team',
-      departmentId: department.id,
-      name: department.name,
+      departmentId: departmentSnapshot.id,
+      name: currentDepartment.name,
       participantIds: [],
       participants: [],
       createdBy: creatorId,

@@ -39,8 +39,8 @@ function normalize(input) {
 function fromFirestore(snapshot) {
   const data = snapshot.data()
   return {
-    id: snapshot.id,
     ...data,
+    id: snapshot.id,
     createdAt: timestampToIso(data.createdAt),
     updatedAt: timestampToIso(data.updatedAt ?? data.createdAt),
   }
