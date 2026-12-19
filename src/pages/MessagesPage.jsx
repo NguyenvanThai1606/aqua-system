@@ -45,6 +45,7 @@ export default function MessagesPage() {
     conversations.find((conversation) => conversation.id === activeId) ??
     (pendingConversation?.id === activeId ? pendingConversation : null)
   const activeIsTeam = activeConversation?.conversationType === 'team'
+  const activeIsTeamMember = activeIsTeam && activeConversation.canReadMessages === true
   const activeCanReadMessages = Boolean(
     activeConversation &&
     activeConversation.canReadMessages !== false &&
@@ -152,7 +153,13 @@ export default function MessagesPage() {
   }
 
   const handleCreateTeamConversation = async () => {
-    if (!activeConversation || !activeIsTeam) return
+    if (
+      !activeConversation ||
+      !activeIsTeam ||
+      !activeIsTeamMember ||
+      activeConversation.canManageMembership !== true ||
+      activeConversation.exists !== false
+    ) return
     try {
       await createTeamConversation(activeConversation)
     } catch (error) {
@@ -243,12 +250,14 @@ export default function MessagesPage() {
                 <Icon name="employees" size={28} />
                 <h2>{activeConversation.name}</h2>
                 <p className="muted">
-                  Bạn không phải thành viên của bộ phận này nên không thể đọc hoặc gửi tin nhắn.
-                  {canManageActiveGroup && ' Bạn vẫn có thể quản lý membership.'}
+                  {activeIsTeamMember
+                    ? 'Tin nhắn team chưa được khởi tạo cho bộ phận này.'
+                    : 'Bạn không phải thành viên của bộ phận này nên không thể đọc hoặc gửi tin nhắn.'}
+                  {!activeIsTeamMember && canManageActiveGroup && ' Bạn vẫn có thể quản lý membership.'}
                 </p>
                 {canManageActiveGroup && (
                   <div className="conversation-team-access-actions">
-                    {!activeConversation.exists && (
+                    {!activeConversation.exists && activeIsTeamMember && (
                       <button type="button" className="btn btn-primary" onClick={handleCreateTeamConversation}>
                         Tạo tin nhắn team
                       </button>
@@ -261,6 +270,9 @@ export default function MessagesPage() {
                       Quản lý thành viên
                     </button>
                   </div>
+                )}
+                {!activeIsTeamMember && canManageActiveGroup && (
+                  <p className="muted">Thêm bản thân vào bộ phận để bắt đầu nhắn tin.</p>
                 )}
               </div>
             ) : (

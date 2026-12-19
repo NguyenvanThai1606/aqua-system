@@ -188,7 +188,7 @@ export function subscribeConversations(uid, callback) {
                       participants: [],
                       managerId: currentDepartment.managerId ?? null,
                       managerName: currentDepartment.managerName ?? null,
-                      canReadMessages: false,
+                      canReadMessages: currentDepartmentIds.has(department.id),
                       canManageMembership: currentCanManage,
                       exists: false,
                     }
