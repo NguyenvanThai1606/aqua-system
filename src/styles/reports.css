@@ -1,0 +1,23 @@
+.reports-page { display: flex; flex-direction: column; gap: 16px; }
+.reports-filters { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)) auto; align-items: end; gap: 12px; }
+.reports-reset { height: 40px; }
+.reports-filter-note, .reports-section-note { margin: 12px 0 0; color: var(--text-subtle); font-size: 12px; line-height: 1.5; }
+.reports-filter-note code { padding: 1px 4px; border-radius: 4px; background: var(--surface-2); color: var(--text); }
+.reports-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.reports-kpi-card { display: flex; min-height: 132px; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.reports-kpi-card p { margin: 0; color: var(--text-subtle); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.reports-kpi-card strong { color: var(--text); font-size: 28px; line-height: 1.1; }
+.reports-kpi-card small { color: var(--text-muted); font-size: 12px; }
+.reports-kpi-danger strong { color: var(--danger); }
+.reports-table-wrap { overflow-x: auto; }
+.reports-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.reports-table th { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-subtle); font-size: 11px; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.reports-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+.reports-progress { display: flex; min-width: 115px; align-items: center; gap: 8px; }
+.reports-progress-track { height: 7px; flex: 1; overflow: hidden; border-radius: 99px; background: var(--surface-2); }
+.reports-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.reports-progress strong { min-width: 38px; font-size: 12px; text-align: right; }
+.reports-empty { padding: 24px !important; color: var(--text-subtle) !important; text-align: center; }
+.reports-state { padding: 24px; text-align: center; }
+@media (max-width: 900px) { .reports-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reports-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .reports-kpi-grid, .reports-filters { grid-template-columns: 1fr; } .reports-reset { justify-self: start; } }
