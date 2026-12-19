@@ -116,10 +116,13 @@ export async function getOrCreateGeneralConversation(uid) {
   return structuredClone(conversation)
 }
 
-export async function createTeamConversation(department, creatorId) {
-  if (!department?.id || !creatorId) throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+export async function createTeamConversation(teamConversation, creatorId) {
+  const departmentId = teamConversation?.departmentId ?? teamConversation?.id
+  if (!departmentId || !creatorId) {
+    throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+  }
 
-  const id = `team_${department.id}`
+  const id = `team_${departmentId}`
   const existing = conversations.find((conversation) => conversation.id === id)
   if (existing) return structuredClone(existing)
 
@@ -128,8 +131,8 @@ export async function createTeamConversation(department, creatorId) {
     id,
     type: 'group',
     conversationType: 'team',
-    departmentId: department.id,
-    name: department.name,
+    departmentId,
+    name: teamConversation.name,
     participantIds: [],
     participants: [],
     createdBy: creatorId,

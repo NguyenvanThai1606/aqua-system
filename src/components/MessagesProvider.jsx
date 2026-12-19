@@ -120,9 +120,9 @@ export default function MessagesProvider({ children }) {
   )
 
   const createTeamConversation = useCallback(
-    async (department) => {
+    async (teamConversation) => {
       if (!user) throw new Error('Bạn cần đăng nhập để tạo tin nhắn team.')
-      return messageService.createTeamConversation(department, user.uid)
+      return messageService.createTeamConversation(teamConversation, user.uid)
     },
     [user],
   )

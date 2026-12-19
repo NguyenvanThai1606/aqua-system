@@ -337,12 +337,15 @@ export async function getOrCreateGeneralConversation(uid) {
 }
 
 /** Tạo hoặc liên kết hội thoại team với đúng một bộ phận. */
-export async function createTeamConversation(department, creatorId) {
-  if (!department?.id || !creatorId) throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+export async function createTeamConversation(teamConversation, creatorId) {
+  const departmentId = teamConversation?.departmentId ?? teamConversation?.id
+  if (!departmentId || !creatorId) {
+    throw new Error('Thiếu bộ phận hoặc người tạo hội thoại team.')
+  }
 
   const db = getDbOrThrow()
-  const ref = doc(db, CONVERSATIONS, teamConversationId(department.id))
-  const departmentRef = doc(db, DEPARTMENTS, department.id)
+  const ref = doc(db, CONVERSATIONS, teamConversationId(departmentId))
+  const departmentRef = doc(db, DEPARTMENTS, departmentId)
 
   return runTransaction(db, async (transaction) => {
     const [snapshot, departmentSnapshot] = await Promise.all([
@@ -360,7 +363,7 @@ export async function createTeamConversation(department, creatorId) {
 
     if (snapshot.exists()) {
       const existing = conversationFromSnapshot(snapshot)
-      if (existing.conversationType !== 'team' || existing.departmentId !== department.id) {
+      if (existing.conversationType !== 'team' || existing.departmentId !== departmentId) {
         throw new Error('ID hội thoại team đã được sử dụng cho bộ phận khác.')
       }
       return existing
