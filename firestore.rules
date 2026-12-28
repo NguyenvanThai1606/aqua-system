@@ -441,6 +441,10 @@ service cloud.firestore {
       allow delete: if isAdmin() && request.auth.uid != userId;
     }
 
+    match /users/{uid}/aquarium/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // ============================================================
     // Phase 10 — phòng ban, dùng ở module Nhân sự (`/nhan-su`, tab "Cơ cấu
     // tổ chức"). Đọc mở cho MỌI user đã đăng nhập — cùng nguyên tắc với

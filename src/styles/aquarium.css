@@ -2,6 +2,10 @@
 .aquarium-alert, .aquarium-notice { margin: 0; padding: 11px 14px; border-radius: var(--radius); font-size: 13px; }
 .aquarium-alert { color: var(--danger); background: var(--danger-soft); }
 .aquarium-notice { color: var(--primary); background: var(--primary-soft); }
+.aquarium-sync-status { display: flex; align-items: center; gap: 7px; margin: -7px 0 0; color: var(--text-subtle); font-size: 11px; }
+.aquarium-sync-status span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-subtle); }
+.aquarium-sync-status-synced span { background: #22a06b; }
+.aquarium-sync-status-syncing span { background: #d79520; }
 .aquarium-loading { padding: 24px; text-align: center; }
 .aquarium-adoption-card { overflow: hidden; }
 .aquarium-adoption { display: flex; min-height: 330px; flex-direction: column; align-items: center; justify-content: center; padding: 28px; text-align: center; }

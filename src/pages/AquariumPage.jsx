@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
+import { loadAquariumState, saveAquariumState } from '../services/aquariumService'
 import { useAuth } from '../utils/authContext'
 import '../styles/aquarium.css'
 
@@ -68,6 +69,10 @@ function isValidDate(value) {
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
 }
 
+function isValidTimestamp(value) {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value))
+}
+
 function getStage(xp) {
   const value = Math.max(0, Number(xp) || 0)
   let stageIndex = STAGES.length - 1
@@ -127,6 +132,7 @@ function normalizeSavedAquarium(value) {
     candidateSpeciesId: value.candidateSpeciesId
       ? speciesIdForSave(value.candidateSpeciesId)
       : null,
+    updatedAt: isValidTimestamp(value.updatedAt) ? value.updatedAt : '',
   }
 }
 
@@ -142,6 +148,7 @@ function newAquariumState() {
     rollsRemaining: MAX_ROLLS,
     maxRolls: MAX_ROLLS,
     candidateSpeciesId: null,
+    updatedAt: '',
   }
 }
 
@@ -260,6 +267,7 @@ export default function AquariumPage() {
   const [pointerTarget, setPointerTarget] = useState(null)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [notice, setNotice] = useState('')
+  const [syncStatus, setSyncStatus] = useState('local')
   const feedTimer = useRef(null)
   const rollTimer = useRef(null)
   const rollLock = useRef(false)
@@ -268,8 +276,16 @@ export default function AquariumPage() {
   const aquariumRef = useRef(null)
   const tankRef = useRef(null)
   const fishPositionRef = useRef({ x: 50, y: 49 })
+  const localRevisionRef = useRef(0)
+  const syncSessionRef = useRef(0)
+  const cloudReadyRef = useRef(false)
+  const syncSaveRef = useRef(null)
 
   useEffect(() => {
+    const session = syncSessionRef.current + 1
+    syncSessionRef.current = session
+    localRevisionRef.current = 0
+    cloudReadyRef.current = false
     setLoaded(false)
     setAquarium(null)
     setNameDraft('')
@@ -277,6 +293,7 @@ export default function AquariumPage() {
     setFeedAnimation(null)
     setPointerTarget(null)
     setRolling(false)
+    setSyncStatus(user?.uid ? 'syncing' : 'local')
     fishPositionRef.current = { x: 50, y: 49 }
     feedLock.current = false
     rollLock.current = false
@@ -316,6 +333,10 @@ export default function AquariumPage() {
       setStorageError(error.message || 'Không thể đọc dữ liệu hồ cá trong trình duyệt.')
     } finally {
       setLoaded(true)
+    }
+
+    return () => {
+      if (syncSessionRef.current === session) syncSessionRef.current += 1
     }
   }, [storageKey])
 
@@ -385,12 +406,39 @@ export default function AquariumPage() {
   const claimedToday = aquarium?.lastClaimDate === today
   const pointerFollowActive = Boolean(aquarium?.pointerFollow && !prefersReducedMotion)
 
+  const queueFirestoreSave = (uid, state, revision, session) => {
+    setSyncStatus('syncing')
+    saveAquariumState(uid, state)
+      .then(() => {
+        if (syncSessionRef.current === session && localRevisionRef.current === revision) {
+          setSyncStatus('synced')
+        }
+      })
+      .catch((error) => {
+        console.warn('[AquariumPage] Giữ dữ liệu hồ cá trên thiết bị; Firestore chưa đồng bộ:', error)
+        if (syncSessionRef.current === session && localRevisionRef.current === revision) {
+          setSyncStatus('local')
+        }
+      })
+  }
+  syncSaveRef.current = queueFirestoreSave
+
   const saveAquarium = (next) => {
+    const updated = { ...next, updatedAt: new Date().toISOString() }
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next))
-      aquariumRef.current = next
-      setAquarium(next)
+      window.localStorage.setItem(storageKey, JSON.stringify(updated))
+      aquariumRef.current = updated
+      setAquarium(updated)
       setStorageError('')
+      localRevisionRef.current += 1
+      const revision = localRevisionRef.current
+      const session = syncSessionRef.current
+      if (user?.uid) {
+        if (cloudReadyRef.current) queueFirestoreSave(user.uid, updated, revision, session)
+        else setSyncStatus('syncing')
+      } else {
+        setSyncStatus('local')
+      }
       return true
     } catch (error) {
       console.error('[AquariumPage] Không thể lưu hồ cá:', error)
@@ -398,6 +446,92 @@ export default function AquariumPage() {
       return false
     }
   }
+
+  useEffect(() => {
+    if (!loaded) return
+    const uid = user?.uid
+    if (!uid) {
+      cloudReadyRef.current = true
+      setSyncStatus('local')
+      return
+    }
+
+    const session = syncSessionRef.current
+    const startingRevision = localRevisionRef.current
+    setSyncStatus('syncing')
+
+    loadAquariumState(uid)
+      .then((remoteState) => {
+        if (syncSessionRef.current !== session) return
+        const localState = aquariumRef.current
+        const revision = localRevisionRef.current
+        cloudReadyRef.current = true
+
+        if (revision !== startingRevision) {
+          if (localState) syncSaveRef.current?.(uid, localState, revision, session)
+          else setSyncStatus('local')
+          return
+        }
+
+        if (remoteState) {
+          const remote = normalizeSavedAquarium(remoteState)
+          const localUpdatedAt = Date.parse(localState?.updatedAt ?? '')
+          const remoteUpdatedAt = Date.parse(remote.updatedAt)
+          const localIsNewer = localState
+            && Number.isFinite(localUpdatedAt)
+            && (!Number.isFinite(remoteUpdatedAt) || localUpdatedAt > remoteUpdatedAt)
+
+          if (localIsNewer) {
+            const updated = localState.updatedAt ? localState : { ...localState, updatedAt: new Date().toISOString() }
+            aquariumRef.current = updated
+            setAquarium(updated)
+            try {
+              window.localStorage.setItem(storageKey, JSON.stringify(updated))
+            } catch (error) {
+              console.error('[AquariumPage] Không thể cập nhật cache hồ cá:', error)
+              setStorageError('Đã giữ hồ cá trên Firestore nhưng không thể cập nhật localStorage.')
+            }
+            syncSaveRef.current?.(uid, updated, revision, session)
+            return
+          }
+
+          aquariumRef.current = remote
+          setAquarium(remote)
+          setNameDraft(remote.fish?.name ?? '')
+          setStorageError('')
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(remote))
+          } catch (error) {
+            console.error('[AquariumPage] Không thể lưu cache hồ cá:', error)
+            setStorageError('Đã tải hồ cá từ Firestore nhưng không thể lưu bản cache trên thiết bị.')
+          }
+          setSyncStatus('synced')
+          return
+        }
+
+        if (localState) {
+          const updated = localState.updatedAt ? localState : { ...localState, updatedAt: new Date().toISOString() }
+          aquariumRef.current = updated
+          setAquarium(updated)
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(updated))
+          } catch (error) {
+            console.error('[AquariumPage] Không thể cập nhật cache hồ cá:', error)
+            setStorageError('Đã giữ hồ cá trên thiết bị nhưng không thể cập nhật localStorage.')
+          }
+          syncSaveRef.current?.(uid, updated, revision, session)
+          return
+        }
+
+        setSyncStatus('local')
+      })
+      .catch((error) => {
+        console.warn('[AquariumPage] Firestore không khả dụng; tiếp tục dùng dữ liệu trên thiết bị:', error)
+        if (syncSessionRef.current !== session) return
+        cloudReadyRef.current = true
+        setSyncStatus('local')
+      })
+  }, [loaded, storageKey, user?.uid])
 
   const rollFish = () => {
     const current = aquariumRef.current
@@ -540,18 +674,11 @@ export default function AquariumPage() {
   const resetAquarium = () => {
     if (feedLock.current || rollLock.current) return
     if (!window.confirm('Reset hồ cá sẽ xóa cá, thức ăn và tiến trình trên trình duyệt này. Bạn có chắc muốn tiếp tục?')) return
-    try {
-      const next = newAquariumState()
-      window.localStorage.setItem(storageKey, JSON.stringify(next))
-      aquariumRef.current = next
-      setAquarium(next)
+    const next = newAquariumState()
+    if (saveAquarium(next)) {
       setNameDraft('')
       setPointerTarget(null)
-      setStorageError('')
       setNotice(`Hồ cá đã được reset. Bạn có ${MAX_ROLLS} lượt quay mới.`)
-    } catch (error) {
-      console.error('[AquariumPage] Không thể reset hồ cá:', error)
-      setStorageError('Không thể reset dữ liệu hồ cá trong trình duyệt.')
     }
   }
 
@@ -576,6 +703,10 @@ export default function AquariumPage() {
     <>
       <PageHeader icon="aquarium" title="Hồ cá" description="Nhận nuôi cá, chăm sóc mỗi ngày và khám phá những loài cá mới." />
       <div className="aquarium-page">
+        <p className={`aquarium-sync-status aquarium-sync-status-${syncStatus}`} role="status">
+          <span aria-hidden="true" />
+          {syncStatus === 'synced' ? 'Đã đồng bộ' : syncStatus === 'syncing' ? 'Đang đồng bộ…' : 'Lưu tạm trên máy'}
+        </p>
         {storageError && <p className="aquarium-alert" role="alert">{storageError}</p>}
         {notice && <p className="aquarium-notice" role="status">{notice}</p>}
         {!loaded ? <p className="aquarium-loading muted" role="status">Đang mở hồ cá…</p> : !aquarium ? (
