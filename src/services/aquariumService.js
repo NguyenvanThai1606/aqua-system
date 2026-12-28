@@ -19,6 +19,8 @@ function stateDocument(uid) {
 }
 
 function fromFirestore(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+
   const speciesId = typeof data.speciesId === 'string' && data.speciesId
     ? data.speciesId
     : null

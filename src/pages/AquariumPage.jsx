@@ -37,7 +37,7 @@ if (TOTAL_ROLL_WEIGHT !== 100) {
 
 function speciesIdForSave(id) {
   if (id === 'clownfish') return 'clownfish-orange'
-  return SPECIES.some((species) => species.id === id) ? id : 'koi'
+  return SPECIES.some((species) => species?.id === id) ? id : 'koi'
 }
 
 function rollWeightedSpecies() {
@@ -95,12 +95,13 @@ function getStage(xp) {
 }
 
 function normalizeSavedAquarium(value) {
-  if (!value || typeof value !== 'object' || (value.fish && typeof value.fish !== 'object')) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || (value.fish != null && (typeof value.fish !== 'object' || Array.isArray(value.fish)))) {
     throw new Error('Dữ liệu hồ cá không đúng định dạng.')
   }
-  const fish = value.fish
-  const speciesId = fish ? speciesIdForSave(fish.speciesId) : null
-  const species = SPECIES.find((item) => item.id === speciesId)
+  const fish = value.fish ?? null
+  const speciesId = fish ? speciesIdForSave(fish?.speciesId) : null
+  const species = speciesId ? SPECIES.find((item) => item?.id === speciesId) : null
   const xp = Number(fish?.xp)
   const food = Number(value.food)
   if ((fish?.xp !== undefined && (!Number.isFinite(xp) || xp < 0)) || (value.food !== undefined && (!Number.isFinite(food) || food < 0))) {
@@ -116,8 +117,8 @@ function normalizeSavedAquarium(value) {
   return {
     schemaVersion: 2,
     fish: fish ? {
-      speciesId: species.id,
-      name: typeof fish.name === 'string' && fish.name.trim() ? fish.name.trim() : species.name,
+      speciesId: species?.id ?? SPECIES[0].id,
+      name: typeof fish.name === 'string' && fish.name.trim() ? fish.name.trim() : species?.name ?? SPECIES[0].name,
       xp: Math.floor(Number.isFinite(xp) ? xp : 0),
     } : null,
     food: Math.floor(Number.isFinite(food) ? food : 0),
@@ -398,9 +399,12 @@ export default function AquariumPage() {
 
   const today = localDate()
   const stage = useMemo(() => aquarium?.fish ? getStage(aquarium.fish.xp) : null, [aquarium])
-  const species = aquarium ? SPECIES.find((item) => item.id === aquarium.fish.speciesId) : null
+  const speciesId = aquarium?.fish ? speciesIdForSave(aquarium.fish?.speciesId) : null
+  const species = speciesId
+    ? SPECIES.find((item) => item?.id === speciesId) ?? SPECIES[0]
+    : null
   const candidateSpecies = aquarium?.candidateSpeciesId
-    ? SPECIES.find((item) => item.id === aquarium.candidateSpeciesId)
+    ? SPECIES.find((item) => item?.id === aquarium.candidateSpeciesId)
     : null
   const daysOwned = aquarium ? Math.max(1, dayNumber(today) - dayNumber(aquarium.adoptedAt) + 1) : 0
   const claimedToday = aquarium?.lastClaimDate === today
@@ -558,7 +562,7 @@ export default function AquariumPage() {
   const adoptFish = () => {
     const current = aquariumRef.current
     if (!current || current.fish || !current.candidateSpeciesId || rollLock.current) return
-    const species = SPECIES.find((item) => item.id === current.candidateSpeciesId)
+    const species = SPECIES.find((item) => item?.id === current.candidateSpeciesId)
     if (!species) return
     const next = {
       ...current,
@@ -573,7 +577,7 @@ export default function AquariumPage() {
   const switchSpecies = () => {
     const current = aquariumRef.current
     if (!current?.fish || !current.candidateSpeciesId || rollLock.current || feedLock.current) return
-    const species = SPECIES.find((item) => item.id === current.candidateSpeciesId)
+    const species = SPECIES.find((item) => item?.id === current.candidateSpeciesId)
     if (!species) return
     rollLock.current = true
     try {
@@ -858,7 +862,7 @@ export default function AquariumPage() {
 function RollPanel({ aquarium, candidate, rolling, storageError, onRoll, onAdopt, onSwitchSpecies, onReset }) {
   const adopted = Boolean(aquarium.fish)
   const displayedSpecies = candidate
-  const orderedSpecies = [...SPECIES].sort((left, right) => {
+  const orderedSpecies = SPECIES.filter(Boolean).sort((left, right) => {
     const rarityOrder = { 'Huyền thoại': 0, 'Hiếm': 1, 'Khá hiếm': 2, 'Thường': 3 }
     return rarityOrder[left.rarity] - rarityOrder[right.rarity] || left.weight - right.weight
   })
