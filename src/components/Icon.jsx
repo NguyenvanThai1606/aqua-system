@@ -12,6 +12,14 @@ const paths = {
       <rect x="3" y="16" width="7" height="5" rx="1.5" />
     </>
   ),
+  aquarium: (
+    <>
+      <path d="M3 7.5h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <path d="M3 12c2.2-1.5 4.1 1.5 6.3 0s4.1 1.5 6.3 0 4.1 1.5 6.4 0" />
+      <path d="m11 9 2.5-2-2.5-2M13.5 7 17 7" />
+      <circle cx="8" cy="15" r=".7" fill="currentColor" stroke="none" />
+    </>
+  ),
   tasks: (
     <>
       <path d="M9 5h10M9 12h10M9 19h10" />

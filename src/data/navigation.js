@@ -8,6 +8,7 @@ const navigation = [
     section: 'Tổng quan',
     items: [
       { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
+      { to: '/aquarium', label: 'Hồ cá', icon: 'aquarium' },
       // badgeKey: số đếm động — Sidebar tự lấy từ state, không ghi cứng ở đây.
       { to: '/cong-viec', label: 'Công việc', icon: 'tasks', badgeKey: 'overdueTasks' },
       { to: '/du-an', label: 'Dự án', icon: 'projects', badgeKey: 'overdueProjects' },

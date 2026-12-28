@@ -14,6 +14,7 @@ import RequireAdmin from './components/auth/RequireAdmin'
 import RequirePermission from './components/auth/RequirePermission'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
+const AquariumPage = lazy(() => import('./pages/AquariumPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const TasksPage = lazy(() => import('./pages/TasksPage'))
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage'))
@@ -78,6 +79,7 @@ export default function App() {
                           <Route element={<RequireAuth />}>
                             <Route element={<AppLayout />}>
                               <Route index element={<DashboardPage />} />
+                              <Route path="aquarium" element={<AquariumPage />} />
                               <Route path="profile" element={<ProfilePage />} />
                               <Route path="cong-viec" element={<TasksPage />} />
                               <Route path="du-an" element={<ProjectsPage />} />
