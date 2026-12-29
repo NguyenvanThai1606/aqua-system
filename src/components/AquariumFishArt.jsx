@@ -43,16 +43,16 @@ const ANATOMY = {
   'clownfish-red': null,
   'clownfish-black': null,
   angelfish: {
-    body: 'M88 100Q126 79 166 57Q192 48 215 68Q239 83 260 100Q239 117 215 132Q192 151 166 143Q126 121 88 100Z',
-    tail: 'M91 100Q66 81 43 73L51 100 43 127Q68 118 91 100Z',
-    dorsal: 'M133 75Q158 38 193 30Q184 58 174 70Z',
-    anal: 'M134 124Q160 162 192 171Q181 143 171 130Z',
-    pectoral: 'M204 99Q222 108 225 127Q208 119 198 109Z',
-    pelvic: 'M214 121Q227 147 230 169Q215 151 209 127Z',
+    body: 'M78 100Q104 86 131 66Q158 46 184 50Q213 53 230 75Q247 89 265 100Q247 111 230 125Q213 147 184 150Q158 154 131 134Q104 114 78 100Z',
+    tail: 'M87 96C70 88 53 75 31 67C36 82 46 94 57 100C46 107 36 120 31 133C54 126 71 113 87 104Z',
+    dorsal: 'M139 75C159 58 188 35 222 28C217 47 204 65 185 81Q163 70 139 84Z',
+    anal: 'M139 125C160 143 188 166 218 170C211 151 199 135 184 122Q163 132 139 116Z',
+    pectoral: 'M204 97Q224 103 239 125Q219 121 199 109Z',
+    pelvic: 'M209 123Q215 148 232 170Q216 158 207 137Z M202 125Q208 149 211 170Q198 151 199 125Z',
     eye: [242, 94],
-    gills: 'M218 78Q202 100 218 122',
+    gills: 'M218 77Q201 100 218 123',
     mouth: 'M257 100q7 4 12 0',
-    rim: 'M132 88Q170 61 215 78',
+    rim: 'M119 91Q157 62 190 60Q216 66 234 86',
   },
   puffer: {
     body: 'M92 100C92 66 119 42 158 40C199 37 232 62 239 91Q253 100 239 110C231 141 200 161 162 160C122 159 93 137 92 100Z',
@@ -91,12 +91,12 @@ const ANATOMY = {
     rim: 'M98 86Q150 68 211 85',
   },
   lionfish: {
-    body: 'M70 100C90 80 121 72 159 76C196 78 225 89 246 97Q255 100 246 104C225 113 196 123 159 125C121 128 90 120 70 100Z',
-    tail: 'M75 100Q53 81 31 69L39 100 31 131Q55 118 75 100Z',
-    dorsal: 'M100 78L82 33 111 67 119 24 135 69 153 25 161 72 185 39 181 80Z',
-    anal: 'M108 119L94 158 127 128 143 166 157 125 182 153 176 119Z',
-    pectoral: 'M174 101Q204 78 225 48Q222 91 207 105Q228 112 236 146Q207 127 177 112Z',
-    pelvic: 'M143 121L130 148 155 128Z',
+    body: 'M68 101Q77 87 96 80C119 70 149 69 175 74C203 77 229 90 250 98Q257 101 250 105C229 114 203 126 175 129C149 133 119 130 96 122Q77 115 68 101Z',
+    tail: 'M77 96Q54 79 30 70Q37 89 45 100Q37 112 30 131Q55 124 77 104Z',
+    dorsal: 'M91 82L78 44Q93 57 101 77L105 53L109 27Q122 48 123 75L134 48L144 25Q156 49 153 75L164 45L178 29Q184 56 174 81L189 59L205 43Q207 70 185 87Z',
+    anal: 'M94 118L80 153Q99 141 110 124L119 168Q132 148 130 126L151 166Q163 143 157 123L182 154Q185 135 171 118Z',
+    pectoral: 'M176 100C198 81 218 57 240 43Q233 73 221 96C239 88 255 89 270 95C251 103 238 111 225 114C241 130 253 148 262 166C235 153 210 132 177 115Z',
+    pelvic: 'M142 122L130 149 155 128Z',
     eye: [232, 91],
     gills: 'M201 83Q190 100 201 117',
     mouth: 'M249 100q7 4 12 0',
@@ -116,8 +116,8 @@ const ANATOMY = {
   },
   whale: {
     body: 'M54 101Q64 89 82 80C103 69 128 65 151 67C177 65 201 69 224 78C245 79 267 87 286 98Q291 101 285 105C270 111 254 114 239 120C218 129 198 136 174 139C149 142 127 136 106 129Q78 119 61 109Q55 106 54 101Z',
-    tail: 'M70 94C53 82 31 60 13 54C18 76 29 92 45 100C29 109 18 126 13 147C34 140 55 119 70 106Z',
-    dorsal: 'M145 77Q157 67 163 43Q168 22 177 15Q185 14 188 22Q187 45 193 62Q197 72 207 78Q179 72 145 83Z',
+    tail: 'M70 94C54 82 35 63 20 57C24 78 32 92 45 100C32 109 24 125 20 143C37 137 55 119 70 106Z',
+    dorsal: 'M145 77Q157 67 163 43Q168 25 177 18Q185 17 188 24Q187 45 193 62Q197 72 207 78Q179 72 145 83Z',
     anal: '',
     pectoral: 'M173 103C192 109 208 123 221 145C201 140 180 131 162 119Q164 109 173 103Z',
     pelvic: '',
@@ -139,16 +139,16 @@ const ANATOMY = {
     rim: 'M84 87Q144 62 205 80',
   },
   arowana: {
-    body: 'M38 100C62 78 98 69 147 72C195 72 236 81 266 94Q279 97 286 100Q278 104 266 107C236 119 195 128 147 128C98 131 62 122 38 100Z',
-    tail: 'M53 100Q31 83 12 72Q20 91 25 100Q20 111 12 130Q32 117 53 100Z',
-    dorsal: 'M72 79Q125 61 178 70Q216 72 249 87L225 91Q174 81 127 88Z',
-    anal: 'M83 119Q135 143 194 128Q223 122 247 109L225 107Q168 125 119 117Z',
-    pectoral: 'M200 104Q222 111 230 128Q209 121 193 113Z',
-    pelvic: 'M143 122Q155 136 169 129L162 119Z',
+    body: 'M47 101C66 83 92 71 126 68C165 65 201 73 232 85C253 90 272 94 289 99Q295 102 288 106C271 113 252 117 232 123C201 134 165 139 126 135C92 132 66 120 47 101Z',
+    tail: 'M56 96C47 88 36 77 24 66C25 82 30 93 38 100C30 108 25 119 24 135C38 126 48 114 56 105Z',
+    dorsal: 'M82 82C108 68 139 64 168 70Q193 73 214 83L201 89C159 79 119 80 82 94Z',
+    anal: 'M83 117C117 137 155 142 191 131C211 125 231 114 249 105L230 104C187 122 145 129 103 114Z',
+    pectoral: 'M207 101Q226 106 238 128Q218 122 200 112Z',
+    pelvic: 'M157 123Q169 141 184 134L174 120Z',
     eye: [263, 89],
     gills: 'M237 82Q224 100 237 118',
     mouth: 'M278 99q5 4 10 1',
-    rim: 'M70 86Q139 65 207 81',
+    rim: 'M70 85Q119 68 166 72Q204 76 231 88',
   },
 }
 
@@ -189,13 +189,13 @@ const TAIL_PIVOT_X = {
   'clownfish-orange': 76,
   'clownfish-red': 76,
   'clownfish-black': 76,
-  angelfish: 91,
+  angelfish: 87,
   puffer: 239,
   tang: 75,
   betta: 78,
   lionfish: 75,
   seahorse: 160,
-  whale: 67,
+  whale: 70,
   shark: 70,
   arowana: 53,
 }
@@ -215,13 +215,16 @@ function speciesAnatomy(variant) {
 
 function renderFinRays(variant) {
   if (variant === 'angelfish') {
-    return <path d="M139 76 157 39m-7 35 25-41m-12 38 27-39m-20 44 24-31M137 125l20 35m-5-38 27 44m-13-47 29 48m-15-50 31 47" />
+    return <path d="M143 77L164 54M155 78L178 45M167 78L194 36M179 79L209 32M191 79L222 29M143 124L165 148M155 123L183 160M168 122L200 166M181 121L218 170" />
   }
   if (variant === 'betta') {
     return <path d="M121 77 139 54m-9 28 28-30m-14 28 31-25M126 120l19 31m-7-35 28 37m-14-39 33 33" />
   }
   if (variant === 'guppy') {
     return <path d="M138 82 153 62m-4 20 24-16m-15 49 17 19m-8-23 23 13" />
+  }
+  if (variant === 'arowana') {
+    return <path d="M86 82L96 72M101 80L114 67M117 79L134 65M135 78L154 66M153 77L174 68M171 80L194 72M91 118L105 129M108 120L124 134M127 122L145 137M147 123L166 136M167 121L188 131M188 118L210 124" />
   }
   if (variant === 'seahorse') {
     return <path d="M169 76l-8-7m11 14-12-5m12 14-13-2m14 14-12 2m15 12-10 5" />
@@ -234,6 +237,9 @@ function renderTailRays(variant) {
     return <path d="M76 100Q47 79 23 48M76 100Q48 88 21 75M76 100Q45 100 19 101M76 100Q48 112 21 127M76 100Q49 122 23 151" />
   }
   if (variant === 'tang') return <path d="M74 100 33 76m41 24-42 24m42-24-36-9m36 9-36 9" />
+  if (variant === 'angelfish') return <path d="M87 100L35 70M87 100L31 87M87 100L31 113M87 100L35 130" />
+  if (variant === 'lionfish') return <path d="M76 100 31 74m45 26-48-11m48 11-48 11m48-11-45 26" />
+  if (variant === 'arowana') return <path d="M56 100L25 68M56 100L25 86M56 100L25 114M56 100L25 134" />
   if (variant === 'koi') return <path d="M74 96 37 62m38 36-34-10m34 14-34 28m34-26-37 32" />
   return null
 }
@@ -315,10 +321,10 @@ function renderMarkings(variant, stage, id) {
 
   if (variant === 'angelfish') {
     const bars = stage.id === 'baby'
-      ? ['M160 59Q176 100 160 141']
+      ? ['M158 61Q174 100 158 139']
       : stage.id === 'juvenile'
-        ? ['M146 69Q162 100 146 131', 'M184 57Q198 100 184 143']
-        : ['M132 76Q148 100 132 124', 'M160 60Q176 100 160 140', 'M188 58Q202 100 188 142', 'M215 70Q225 100 215 130']
+        ? ['M145 71Q160 100 145 129', 'M184 57Q198 100 184 143']
+        : ['M126 78Q142 100 126 122', 'M151 61Q167 100 151 139', 'M178 53Q194 100 178 147', 'M205 65Q220 100 205 135']
     return <g className="aquarium-fish-angel-marks">{bars.map((path) => <path key={`${id}-${path}`} d={path} />)}</g>
   }
 
@@ -352,11 +358,11 @@ function renderMarkings(variant, stage, id) {
   }
 
   if (variant === 'lionfish') {
-    const count = stage.id === 'baby' ? 2 : stage.id === 'juvenile' ? 3 : 4
+    const count = stage.id === 'baby' ? 2 : stage.id === 'juvenile' ? 3 : stage.id === 'giant' ? 6 : 5
     return (
       <g className="aquarium-fish-lion-marks">
         {Array.from({ length: count }, (_, index) => {
-          const x = 99 + index * 27
+          const x = 84 + index * 28
           return <path key={`${id}-lion-stripe-${index}`} d={`M${x} 78Q${x + 13} 100 ${x} 122`} />
         })}
       </g>
@@ -385,7 +391,7 @@ function renderMarkings(variant, stage, id) {
 
   if (variant === 'arowana') {
     const columnCount = stage.id === 'baby' ? 7 : stage.id === 'giant' ? 14 : 11
-    const rowCount = stage.id === 'baby' ? 1 : stage.id === 'juvenile' ? 2 : stage.id === 'giant' ? 4 : 3
+    const rowCount = stage.id === 'baby' || stage.id === 'juvenile' ? 2 : stage.id === 'giant' ? 4 : 3
     return (
       <g className="aquarium-fish-arowana-scales">
         {Array.from({ length: columnCount * rowCount }, (_, index) => {
@@ -492,7 +498,7 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
         )}
         {variant === 'lionfish' && (
           <g className="aquarium-fish-lion-rays" transform={finTransform}>
-            <path d="M108 84 76 44m46 35-18-55m38 55-3-62m28 62 13-55m14 65 35-34M111 112 77 151m49-35-20 52m41-47v61m27-64 16 50m9-61 33 32" />
+            <path d="M99 82L82 47M109 78L110 27M123 75L144 25M139 74L178 29M154 76L205 43M179 104L239 48M187 108L247 72M194 110L264 95M193 113L256 133M184 112L250 157M98 119L82 150M113 124L119 164M130 126L151 162M155 123L180 150M76 100L31 74M76 100L28 89M76 103L31 129" />
           </g>
         )}
 
