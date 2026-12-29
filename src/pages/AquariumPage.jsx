@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import Card from '../components/Card'
+import AquariumFishArt from '../components/AquariumFishArt'
 import { loadAquariumState, saveAquariumState } from '../services/aquariumService'
 import { useAuth } from '../utils/authContext'
 import '../styles/aquarium.css'
@@ -8,10 +9,16 @@ import '../styles/aquarium.css'
 const STORAGE_PREFIX = 'aqua:virtualAquarium:'
 const DAILY_FOOD = 3
 const MAX_ROLLS = 6
+const FEED_DROP_DURATION_MS = 1320
+const MAX_FRAME_DELTA_SECONDS = 0.05
+const MAX_SWIM_SPEED = 7.2
+const SWIM_RESPONSE = 1.25
+const FACE_TURN_DEADZONE = 1.1
 const STAGES = [
-  { name: 'Cá con', threshold: 0, next: 10, scale: 0.78 },
-  { name: 'Cá lớn', threshold: 10, next: 25, scale: 1 },
-  { name: 'Trưởng thành', threshold: 25, next: 40, scale: 1.22 },
+  { id: 'baby', name: 'Cá con', threshold: 0, next: 10, scale: 0.82 },
+  { id: 'juvenile', name: 'Cá nhỏ/vừa', threshold: 10, next: 25, scale: 0.94 },
+  { id: 'adult', name: 'Cá trưởng thành', threshold: 25, next: 40, scale: 1.06 },
+  { id: 'giant', name: 'Cá khổng lồ', threshold: 40, next: 55, scale: 1.18 },
 ]
 const SPECIES = [
   { id: 'koi', name: 'Cá Koi', rarity: 'Thường', weight: 16, variant: 'koi', palette: { body: '#f07845', accent: '#fff4dc', fin: '#d7513e', marking: '#fff4dc' } },
@@ -153,107 +160,6 @@ function newAquariumState() {
   }
 }
 
-function FishIllustration({ species, stage, biting }) {
-  const { body, accent, fin, marking } = species.palette
-  const commonTail = species.variant === 'betta' || species.variant === 'guppy'
-    ? <path className="aquarium-fish-tail" d="M61 75 20 42q10 31 0 66z" />
-    : species.variant === 'angelfish'
-      ? <path className="aquarium-fish-tail" d="m61 75 18-45 7 45-7 45z" />
-      : <path className="aquarium-fish-tail" d="M61 75 27 49q8 26 0 52z" />
-
-  return (
-    <svg
-      className={`aquarium-fish aquarium-fish-${species.variant}${biting ? ' aquarium-fish-biting' : ''}`}
-      style={{
-        '--fish-scale': stage.scale,
-        '--fish-color': body,
-        '--fish-accent': accent,
-        '--fish-fin': fin,
-        '--fish-marking': marking,
-      }}
-      viewBox="0 0 240 150"
-      role="img"
-      aria-label={`${species.name} đang bơi trong hồ`}
-    >
-      {species.variant === 'seahorse' ? (
-        <>
-          <path className="aquarium-fish-body" d="M135 35c-25-12-50 4-48 28 1 14 13 19 12 33-1 12-13 17-13 29 0 12 16 17 26 8 6-6 3-14-4-13-5 0-4 6 0 6-11 3-11-10-2-16 19-13 13-33 17-45 4-14 20-20 24-30 3 10 16 14 25 11-8-17-20-25-37-24Z" />
-          <path className="aquarium-fish-fin" d="M105 55q-26-11-37 4 16 15 38 8" />
-          <path className="aquarium-fish-patch" d="M113 46q15 7 24 19M109 72q15 7 20 18" />
-          <circle className="aquarium-fish-eye" cx="147" cy="45" r="3.5" />
-          <path className="aquarium-fish-mouth" d="m160 43 10 2" />
-        </>
-      ) : species.variant === 'puffer' ? (
-        <>
-          <path className="aquarium-fish-spines" d="m78 45-5-14m23 6-2-16m24 15 4-16m20 23 12-12m-72 57-8 11m29-6-1 18m27-18 6 17m15-32 15 5" />
-          <circle className="aquarium-fish-body" cx="123" cy="76" r="45" />
-          {commonTail}
-          <path className="aquarium-fish-patch" d="M92 92q29 18 59 0" />
-          <circle className="aquarium-fish-eye" cx="153" cy="62" r="4" />
-          <circle className="aquarium-fish-eye-glint" cx="154" cy="61" r="1.2" />
-          <path className="aquarium-fish-mouth" d="m166 77 8 2-8 2" />
-        </>
-      ) : species.variant === 'whale' ? (
-        <>
-          <path className="aquarium-fish-tail" d="M59 79 25 56q7 22 0 42l34-13 17 13-4-18 4-18z" />
-          <path className="aquarium-fish-body" d="M57 82c15-35 62-49 113-29 17 7 29 20 38 27-13 15-33 28-60 32-42 6-77-4-91-30Z" />
-          <path className="aquarium-fish-patch" d="M91 58q14 18 6 39M139 61q17 8 18 31" />
-          <path className="aquarium-fish-fin" d="M114 107q10 20 31 13l-9-20" />
-          <circle className="aquarium-fish-eye" cx="183" cy="76" r="3.5" />
-          <path className="aquarium-fish-mouth" d="m204 83 8 2-8 2" />
-        </>
-      ) : species.variant === 'shark' ? (
-        <>
-          <path className="aquarium-fish-tail" d="M61 77 30 50q9 25 0 50l31-18 18 16-5-21 5-21z" />
-          <path className="aquarium-fish-body" d="M57 82c15-27 55-38 99-29l23-5-13 13q20 8 36 17-16 10-36 17l13 13-24-5c-43 10-83 0-98-21Z" />
-          <path className="aquarium-fish-fin" d="m111 57 23-34 14 40m-22 30 26 28 13-37" />
-          <path className="aquarium-fish-patch aquarium-fish-shark-gills" d="M154 70v17m8-19v21m8-18v17" />
-          <path className="aquarium-fish-teeth" d="m198 75 4 4 4-4 4 4" />
-          <circle className="aquarium-fish-eye" cx="183" cy="68" r="3.5" />
-          <path className="aquarium-fish-mouth" d="M194 83q8 3 16-1" />
-        </>
-      ) : species.variant === 'arowana' ? (
-        <>
-          <path className="aquarium-fish-tail" d="M55 76 25 52q8 24 0 48l30-20 15 13-3-17 3-17z" />
-          <path className="aquarium-fish-body" d="M52 77c18-23 69-31 119-18 18 5 30 13 39 18-9 8-21 15-39 19-50 12-101 4-119-19Z" />
-          <path className="aquarium-fish-fin" d="M96 56q48-18 91-4l-15 12m-72 27q45 17 87 5l-18-13" />
-          <path className="aquarium-fish-patch aquarium-fish-arowana-scales" d="M88 68h5m11-8h5m11-2h5m11 1h5m11 2h5m11 2h5m-69 20h5m11 7h5m11 2h5m11-1h5m11-2h5m11-2h5" />
-          <circle className="aquarium-fish-eye" cx="181" cy="71" r="3.5" />
-          <path className="aquarium-fish-mouth" d="m204 76 8 2-8 2" />
-          <path className="aquarium-fish-whisker" d="m205 75 10-4m-10 8 10 4" />
-        </>
-      ) : species.variant === 'tang' ? (
-        <>
-          <path className="aquarium-fish-tail" d="M61 75 28 44v62z" />
-          <path className="aquarium-fish-body" d="M56 75c14-36 71-49 119-17 13 9 21 17 27 17-6 0-14 8-27 17-48 32-105 19-119-17Z" />
-          <path className="aquarium-fish-fin" d="M110 44q25-23 48-10l-25 30M112 105q23 24 48 12l-27-28" />
-          <path className="aquarium-fish-patch aquarium-fish-tang-mark" d="M100 48q20 27 0 54" />
-          <circle className="aquarium-fish-eye" cx="179" cy="69" r="4" />
-          <path className="aquarium-fish-mouth" d="m201 74 8 2-8 2" />
-        </>
-      ) : (
-        <>
-          {commonTail}
-          <path className="aquarium-fish-body" d="M59 75c14-36 71-49 119-17 13 9 21 17 27 17-6 0-14 8-27 17-48 32-105 19-119-17Z" />
-          {species.variant === 'angelfish' && <path className="aquarium-fish-fin" d="m112 51 7-36 21 38m-27 42 8 37 22-41" />}
-          {species.variant === 'betta' && <path className="aquarium-fish-fin aquarium-fish-betta-fin" d="M113 48q16-39 49-27-5 28-31 43m-18 33q16 39 49 27-5-28-31-43" />}
-          {species.variant === 'lionfish' && <path className="aquarium-fish-spines" d="m87 50-21-25m38 17-9-32m28 27 8-30m22 40 22-25m-83 73-21 25m38-17-9 32m28-27 8 30m22-40 22 25" />}
-          {species.variant === 'guppy' && <path className="aquarium-fish-fin aquarium-fish-guppy-fin" d="m99 54-15-18 30 11m-15 49-15 18 30-11" />}
-          {species.variant.startsWith('clownfish') && <path className="aquarium-fish-patch aquarium-fish-clown-stripes" d="M83 54q11 21 0 42M151 48q12 27 0 54" />}
-          {species.variant === 'koi' && <path className="aquarium-fish-patch aquarium-fish-koi-mark" d="M91 51q-10 15 0 27m44-31q-9 16 0 29" />}
-          {species.variant === 'lionfish' && <path className="aquarium-fish-patch" d="M85 55q11 20 0 40m28-48q11 27 0 55m29-54q11 25 0 51" />}
-          {species.variant === 'betta' && <path className="aquarium-fish-patch aquarium-fish-mark-fine" d="M99 65q22-13 47-9m-47 37q22 13 47 9" />}
-          <path className="aquarium-fish-fin aquarium-fish-underfin" d="M112 103q20 28 43 17l-20-26" />
-          <circle className="aquarium-fish-eye" cx="179" cy="69" r="4" />
-          <circle className="aquarium-fish-eye-glint" cx="180" cy="68" r="1.2" />
-          <path className="aquarium-fish-gill" d="M162 64q-8 11 0 22" />
-          <path className="aquarium-fish-mouth" d="m202 74 8 2-8 2" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 export default function AquariumPage() {
   const { user } = useAuth()
   const storageKey = `${STORAGE_PREFIX}${user?.uid || 'guest'}`
@@ -265,7 +171,7 @@ export default function AquariumPage() {
   const [rolling, setRolling] = useState(false)
   const [pelletWave, setPelletWave] = useState(0)
   const [feedAnimation, setFeedAnimation] = useState(null)
-  const [pointerTarget, setPointerTarget] = useState(null)
+  const [stageUp, setStageUp] = useState(null)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
   const [notice, setNotice] = useState('')
   const [syncStatus, setSyncStatus] = useState('local')
@@ -273,14 +179,22 @@ export default function AquariumPage() {
   const rollTimer = useRef(null)
   const rollLock = useRef(false)
   const pointerIdleTimer = useRef(null)
+  const stageUpTimer = useRef(null)
   const feedLock = useRef(false)
   const aquariumRef = useRef(null)
   const tankRef = useRef(null)
-  const fishPositionRef = useRef({ x: 50, y: 49 })
+  const fishAnchorRef = useRef(null)
+  const fishPositionRef = useRef({ x: 50, y: 49, vx: 0, vy: 0, facing: 1, tilt: 0 })
+  const pointerTargetRef = useRef(null)
+  const feedAnimationRef = useRef(feedAnimation)
+  const feedArrivalRef = useRef(null)
+  const previousFrameRef = useRef(0)
+  const physicsFrameRef = useRef(null)
   const localRevisionRef = useRef(0)
   const syncSessionRef = useRef(0)
   const cloudReadyRef = useRef(false)
   const syncSaveRef = useRef(null)
+  feedAnimationRef.current = feedAnimation
 
   useEffect(() => {
     const session = syncSessionRef.current + 1
@@ -292,16 +206,19 @@ export default function AquariumPage() {
     setNameDraft('')
     setStorageError('')
     setFeedAnimation(null)
-    setPointerTarget(null)
+    feedAnimationRef.current = null
+    setStageUp(null)
+    pointerTargetRef.current = null
     setRolling(false)
     setSyncStatus(user?.uid ? 'syncing' : 'local')
-    fishPositionRef.current = { x: 50, y: 49 }
+    fishPositionRef.current = { x: 50, y: 49, vx: 0, vy: 0, facing: 1, tilt: 0 }
     feedLock.current = false
     rollLock.current = false
     aquariumRef.current = null
     window.clearTimeout(feedTimer.current)
     window.clearTimeout(rollTimer.current)
     window.clearTimeout(pointerIdleTimer.current)
+    window.clearTimeout(stageUpTimer.current)
     try {
       const saved = window.localStorage.getItem(storageKey)
       if (saved) {
@@ -346,8 +263,7 @@ export default function AquariumPage() {
     const updatePreference = () => {
       setPrefersReducedMotion(media.matches)
       if (media.matches) {
-        setPointerTarget(null)
-        fishPositionRef.current = { x: 50, y: 49 }
+        pointerTargetRef.current = null
       }
     }
     updatePreference()
@@ -359,43 +275,51 @@ export default function AquariumPage() {
     window.clearTimeout(feedTimer.current)
     window.clearTimeout(rollTimer.current)
     window.clearTimeout(pointerIdleTimer.current)
+    window.clearTimeout(stageUpTimer.current)
   }, [])
 
   useEffect(() => {
     if (!feedAnimation) return undefined
+    if (feedAnimation.phase === 'chase') return undefined
+
     const advance = () => {
       if (feedAnimation.phase === 'drop') {
         setFeedAnimation((current) => current?.id === feedAnimation.id ? { ...current, phase: 'chase' } : current)
         return
       }
-      if (feedAnimation.phase === 'chase') {
-        setFeedAnimation((current) => current?.id === feedAnimation.id ? { ...current, phase: 'bite' } : current)
-        return
-      }
 
       const current = aquariumRef.current
-      if (current?.food > 0) {
+      if (current?.fish && current.food > 0) {
         const next = {
           ...current,
           food: current.food - 1,
           fish: { ...current.fish, xp: current.fish.xp + 5 },
         }
-        const oldStage = getStage(current.fish.xp).level
+        const oldStage = getStage(current.fish.xp)
         if (saveAquarium(next)) {
           const newStage = getStage(next.fish.xp)
-          setNotice(newStage.level > oldStage
+          if (newStage.id !== oldStage.id) {
+            setStageUp({ id: feedAnimation.id, level: newStage.level, name: newStage.name })
+            window.clearTimeout(stageUpTimer.current)
+            stageUpTimer.current = window.setTimeout(() => setStageUp(null), 1700)
+          }
+          setNotice(newStage.level > oldStage.level
             ? `${current.fish.name} lên cấp ${newStage.level} — ${newStage.name}!`
             : `${current.fish.name} đã ăn và nhận thêm 5 XP.`)
         }
       }
       feedLock.current = false
       setFeeding(false)
+      feedArrivalRef.current = null
       setFeedAnimation(null)
     }
 
-    feedTimer.current = window.setTimeout(advance, feedAnimation.phase === 'drop' ? 720 : feedAnimation.phase === 'chase' ? 900 : 480)
+    const delay = feedAnimation.phase === 'drop'
+      ? prefersReducedMotion ? 0 : FEED_DROP_DURATION_MS
+      : 620
+    feedTimer.current = window.setTimeout(advance, delay)
     return () => window.clearTimeout(feedTimer.current)
-  }, [feedAnimation])
+  }, [feedAnimation, prefersReducedMotion])
 
   const today = localDate()
   const stage = useMemo(() => aquarium?.fish ? getStage(aquarium.fish.xp) : null, [aquarium])
@@ -409,6 +333,104 @@ export default function AquariumPage() {
   const daysOwned = aquarium ? Math.max(1, dayNumber(today) - dayNumber(aquarium.adoptedAt) + 1) : 0
   const claimedToday = aquarium?.lastClaimDate === today
   const pointerFollowActive = Boolean(aquarium?.pointerFollow && !prefersReducedMotion)
+
+  useEffect(() => {
+    if (!aquarium?.fish) return undefined
+
+    previousFrameRef.current = 0
+    const animate = (timestamp) => {
+      const previousTimestamp = previousFrameRef.current || timestamp
+      const deltaTime = Math.min(
+        MAX_FRAME_DELTA_SECONDS,
+        Math.max(0, (timestamp - previousTimestamp) / 1000),
+      )
+      previousFrameRef.current = timestamp
+
+      const fishPosition = fishPositionRef.current
+      const feed = feedAnimationRef.current
+      const chasing = feed?.phase === 'chase' || feed?.phase === 'bite'
+      const feedTarget = chasing
+        ? { x: feed.targetX - 12, y: feed.targetY }
+        : null
+      const pointerTarget = pointerFollowActive ? pointerTargetRef.current : null
+      const cruiseTarget = {
+        x: 50 + Math.sin(timestamp / 6800) * 20,
+        y: 48 + Math.sin(timestamp / 5100 + 0.8) * 8,
+      }
+      const tank = tankRef.current
+      const anchor = fishAnchorRef.current
+      const minX = Math.max(10, ((anchor?.offsetWidth ?? 0) / 2 / (tank?.clientWidth || 1)) * 100 + 2)
+      const minY = Math.max(21, ((anchor?.offsetHeight ?? 0) / 2 / (tank?.clientHeight || 1)) * 100 + 2)
+      const maxX = 100 - minX
+      const maxY = Math.min(73, 100 - minY)
+      const preferredTarget = feedTarget || pointerTarget || (prefersReducedMotion ? fishPosition : cruiseTarget)
+      const target = {
+        x: Math.max(minX, Math.min(maxX, preferredTarget.x)),
+        y: Math.max(minY, Math.min(maxY, preferredTarget.y)),
+      }
+      const maxSpeed = feedTarget ? MAX_SWIM_SPEED * 1.15 : pointerTarget ? MAX_SWIM_SPEED : MAX_SWIM_SPEED * 0.52
+      const desiredVx = Math.max(-maxSpeed, Math.min(maxSpeed, (target.x - fishPosition.x) * 0.62))
+      const desiredVy = Math.max(-maxSpeed * 0.72, Math.min(maxSpeed * 0.72, (target.y - fishPosition.y) * 0.58))
+      const response = 1 - Math.exp(-SWIM_RESPONSE * deltaTime)
+
+      if (prefersReducedMotion && feed?.phase === 'chase') {
+        fishPosition.x = target.x
+        fishPosition.y = target.y
+        fishPosition.vx = 0
+        fishPosition.vy = 0
+      } else {
+        fishPosition.vx += (desiredVx - fishPosition.vx) * response
+        fishPosition.vy += (desiredVy - fishPosition.vy) * response
+        fishPosition.x += fishPosition.vx * deltaTime
+        fishPosition.y += fishPosition.vy * deltaTime
+      }
+
+      if (fishPosition.x < minX || fishPosition.x > maxX) {
+        fishPosition.x = Math.max(minX, Math.min(maxX, fishPosition.x))
+        fishPosition.vx *= -0.28
+      }
+      if (fishPosition.y < minY || fishPosition.y > maxY) {
+        fishPosition.y = Math.max(minY, Math.min(maxY, fishPosition.y))
+        fishPosition.vy *= -0.28
+      }
+
+      if (fishPosition.vx < -FACE_TURN_DEADZONE) fishPosition.facing = -1
+      else if (fishPosition.vx > FACE_TURN_DEADZONE) fishPosition.facing = 1
+      fishPosition.tilt = Math.max(-8, Math.min(8, fishPosition.vy * 0.75))
+      const speed = Math.min(1, Math.hypot(fishPosition.vx, fishPosition.vy) / MAX_SWIM_SPEED)
+      if (anchor) {
+        anchor.style.left = `${fishPosition.x}%`
+        anchor.style.top = `${fishPosition.y}%`
+        anchor.style.setProperty('--fish-facing', fishPosition.facing)
+        anchor.style.setProperty('--fish-tilt', `${fishPosition.tilt}deg`)
+        anchor.style.setProperty('--swim-speed', speed.toFixed(2))
+        anchor.style.setProperty('--tail-angle', `${(1.5 + speed * 6).toFixed(1)}deg`)
+        anchor.style.setProperty('--tail-duration', `${(3.8 - speed * 1.7).toFixed(2)}s`)
+        anchor.style.setProperty('--fin-duration', `${(3.4 - speed * 1.5).toFixed(2)}s`)
+      }
+
+      if (
+        feed?.phase === 'chase'
+        && feedArrivalRef.current !== feed.id
+        && (prefersReducedMotion
+          || (Math.hypot(target.x - fishPosition.x, target.y - fishPosition.y) < 2.4
+            && Math.hypot(fishPosition.vx, fishPosition.vy) < 2.5))
+      ) {
+        feedArrivalRef.current = feed.id
+        setFeedAnimation((current) => current?.id === feed.id && current.phase === 'chase'
+          ? { ...current, phase: 'bite' }
+          : current)
+      }
+
+      physicsFrameRef.current = window.requestAnimationFrame(animate)
+    }
+
+    physicsFrameRef.current = window.requestAnimationFrame(animate)
+    return () => {
+      if (physicsFrameRef.current !== null) window.cancelAnimationFrame(physicsFrameRef.current)
+      previousFrameRef.current = 0
+    }
+  }, [Boolean(aquarium?.fish), pointerFollowActive, prefersReducedMotion])
 
   const queueFirestoreSave = (uid, state, revision, session) => {
     setSyncStatus('syncing')
@@ -571,6 +593,7 @@ export default function AquariumPage() {
       adoptedAt: localDate(),
     }
     setNameDraft(species.name)
+    fishPositionRef.current = { x: 50, y: 49, vx: 0, vy: 0, facing: 1, tilt: 0 }
     if (saveAquarium(next)) setNotice(`Chào mừng ${species.name} đến với hồ cá của bạn!`)
   }
 
@@ -612,15 +635,15 @@ export default function AquariumPage() {
     if (!current || current.food < 1 || feedLock.current) return
     feedLock.current = true
     setFeeding(true)
-    setPointerTarget(null)
+    pointerTargetRef.current = null
     window.clearTimeout(pointerIdleTimer.current)
+    feedArrivalRef.current = null
     setPelletWave((wave) => wave + 1)
     setFeedAnimation({
       id: `${Date.now()}-${Math.random()}`,
       phase: 'drop',
       targetX: 55,
       targetY: 56,
-      heading: Math.atan2(56 - fishPositionRef.current.y, 55 - 12 - fishPositionRef.current.x) * (180 / Math.PI),
     })
   }
 
@@ -643,7 +666,7 @@ export default function AquariumPage() {
     const current = aquariumRef.current
     if (!current || feedLock.current) return
     const enabled = !current.pointerFollow
-    if (!enabled) setPointerTarget(null)
+    if (!enabled) pointerTargetRef.current = null
     if (saveAquarium({ ...current, pointerFollow: enabled })) {
       setNotice(enabled
         ? prefersReducedMotion ? 'Đã bật tùy chọn bơi theo chuột; đang tạm dừng theo cài đặt giảm chuyển động.' : 'Đã bật bơi theo chuột.'
@@ -655,23 +678,23 @@ export default function AquariumPage() {
     if (!pointerFollowActive || feedLock.current || event.pointerType === 'touch') return
     const bounds = tankRef.current?.getBoundingClientRect()
     if (!bounds) return
-    const x = Math.max(12, Math.min(88, ((event.clientX - bounds.left) / bounds.width) * 100))
-    const y = Math.max(20, Math.min(72, ((event.clientY - bounds.top) / bounds.height) * 100))
-    const previous = fishPositionRef.current
-    const dx = x - previous.x
-    const dy = y - previous.y
-    const heading = Math.abs(dx) + Math.abs(dy) > 0.15
-      ? Math.atan2(dy, dx) * (180 / Math.PI)
-      : pointerTarget?.heading ?? 0
-    fishPositionRef.current = { x, y }
-    setPointerTarget({ x, y, heading })
+    const tankWidth = tankRef.current?.clientWidth || bounds.width
+    const tankHeight = tankRef.current?.clientHeight || bounds.height
+    const fishWidth = fishAnchorRef.current?.offsetWidth || 0
+    const fishHeight = fishAnchorRef.current?.offsetHeight || 0
+    const minX = Math.max(10, (fishWidth / 2 / tankWidth) * 100 + 2)
+    const minY = Math.max(21, (fishHeight / 2 / tankHeight) * 100 + 2)
+    const x = Math.max(minX, Math.min(100 - minX, ((event.clientX - bounds.left) / bounds.width) * 100))
+    const y = Math.max(minY, Math.min(Math.min(73, 100 - minY), ((event.clientY - bounds.top) / bounds.height) * 100))
+    pointerTargetRef.current = { x, y }
     window.clearTimeout(pointerIdleTimer.current)
-    pointerIdleTimer.current = window.setTimeout(() => setPointerTarget(null), 1800)
+    pointerIdleTimer.current = window.setTimeout(() => {
+      pointerTargetRef.current = null
+    }, 2200)
   }
 
   const handleTankPointerLeave = () => {
-    setPointerTarget(null)
-    fishPositionRef.current = { x: 50, y: 49 }
+    pointerTargetRef.current = null
     window.clearTimeout(pointerIdleTimer.current)
   }
 
@@ -681,27 +704,11 @@ export default function AquariumPage() {
     const next = newAquariumState()
     if (saveAquarium(next)) {
       setNameDraft('')
-      setPointerTarget(null)
+      pointerTargetRef.current = null
+      fishPositionRef.current = { x: 50, y: 49, vx: 0, vy: 0, facing: 1, tilt: 0 }
       setNotice(`Hồ cá đã được reset. Bạn có ${MAX_ROLLS} lượt quay mới.`)
     }
   }
-
-  let fishX = 50
-  let fishY = 49
-  if (feedAnimation?.phase === 'chase' || feedAnimation?.phase === 'bite') {
-    fishX = feedAnimation.targetX - 12
-    fishY = feedAnimation.targetY
-  } else if (pointerFollowActive && pointerTarget) {
-    fishX = pointerTarget.x
-    fishY = pointerTarget.y
-  }
-  const heading = feedAnimation?.heading ?? pointerTarget?.heading ?? 0
-  const fishPose = {
-    left: `${fishX}%`,
-    top: `${fishY}%`,
-    transform: 'translate(-50%, -50%)',
-  }
-  const fishIsCruising = !feedAnimation && (!pointerFollowActive || !pointerTarget)
 
   return (
     <>
@@ -756,21 +763,35 @@ export default function AquariumPage() {
                 onPointerLeave={handleTankPointerLeave}
               >
                 <div className="aquarium-sunlight" />
+                <div className="aquarium-caustics" aria-hidden="true" />
                 <div className="aquarium-bubbles" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
                 <div className="aquarium-waterline" />
-                <div className="aquarium-plant aquarium-plant-left" aria-hidden="true"><i /><i /><i /></div>
-                <div className="aquarium-plant aquarium-plant-right" aria-hidden="true"><i /><i /><i /></div>
+                <div className="aquarium-plant aquarium-plant-back aquarium-plant-back-left" aria-hidden="true"><i /><i /><i /></div>
+                <div className="aquarium-plant aquarium-plant-back aquarium-plant-back-right" aria-hidden="true"><i /><i /><i /></div>
                 <div className="aquarium-sand" />
                 <div
-                  className={`aquarium-fish-anchor${fishIsCruising ? ' aquarium-fish-anchor-cruising' : ''}`}
-                  style={fishPose}
+                  ref={fishAnchorRef}
+                  className="aquarium-fish-anchor aquarium-fish-anchor-physics"
                   aria-hidden="true"
                 >
-                  <div className="aquarium-fish-facing" style={{ transform: `rotate(${heading}deg)` }}>
-                    <FishIllustration species={species} stage={stage} biting={feedAnimation?.phase === 'bite'} />
+                  <div className="aquarium-fish-facing">
+                    <AquariumFishArt
+                      key={`${species.id}-${stage.id}`}
+                      species={species}
+                      stage={stage}
+                      biting={feedAnimation?.phase === 'bite'}
+                    />
                   </div>
                   <span className="aquarium-fish-label">{aquarium.fish.name}</span>
+                  {stageUp && (
+                    <span className="aquarium-stage-up" key={stageUp.id}>
+                      <i /><i /><i /><i />
+                      <b>Cấp {stageUp.level} · {stageUp.name}</b>
+                    </span>
+                  )}
                 </div>
+                <div className="aquarium-plant aquarium-plant-front aquarium-plant-front-left" aria-hidden="true"><i /><i /><i /></div>
+                <div className="aquarium-plant aquarium-plant-front aquarium-plant-front-right" aria-hidden="true"><i /><i /><i /></div>
                 {feedAnimation && (
                   <>
                     {[0, 1, 2].map((item) => (
@@ -781,6 +802,8 @@ export default function AquariumPage() {
                           top: '19%',
                           '--pellet-drift': `${(item - 1) * 11}px`,
                           '--pellet-drop': `${Math.max(48, feedAnimation.targetY * 3.6 - 68)}px`,
+                          '--pellet-drop-35': `${Math.max(48, feedAnimation.targetY * 3.6 - 68) * 0.34}px`,
+                          '--pellet-drop-78': `${Math.max(48, feedAnimation.targetY * 3.6 - 68) * 0.78}px`,
                           animationDelay: `${item * 80}ms`,
                         }}
                         key={`${pelletWave}-${item}`}
@@ -884,8 +907,13 @@ function RollPanel({ aquarium, candidate, rolling, storageError, onRoll, onAdopt
         {displayedSpecies ? (
           <div className="aquarium-roll-result" aria-live="polite">
             <div className="aquarium-roll-preview-fish">
-              <div className="aquarium-fish-facing" style={{ transform: 'rotate(0deg)' }}>
-                <FishIllustration species={displayedSpecies} stage={{ ...STAGES[0], scale: 0.6 }} biting={false} />
+              <div className="aquarium-fish-facing" style={{ '--fish-facing': 1, '--fish-tilt': '0deg' }}>
+                <AquariumFishArt
+                  key={`${displayedSpecies.id}-preview`}
+                  species={displayedSpecies}
+                  stage={{ ...STAGES[0], scale: 0.6 }}
+                  biting={false}
+                />
               </div>
             </div>
             <div>

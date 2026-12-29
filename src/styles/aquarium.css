@@ -26,6 +26,7 @@
 .aquarium-tank { position: relative; min-height: 360px; overflow: hidden; isolation: isolate; border: 5px solid color-mix(in srgb, var(--primary) 30%, transparent); border-radius: 20px; background: linear-gradient(180deg, #6ed5e5 0%, #4caec8 42%, #2584a5 100%); }
 [data-theme="dark"] .aquarium-tank { background: linear-gradient(180deg, #16495f 0%, #0d3a54 48%, #0a2941 100%); }
 .aquarium-sunlight { position: absolute; inset: -20% 28% auto; height: 80%; transform: rotate(-18deg); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 18%), transparent); filter: blur(10px); }
+.aquarium-caustics { position: absolute; z-index: 1; inset: 0; pointer-events: none; opacity: .14; background: repeating-radial-gradient(ellipse at 28% 12%, transparent 0 25px, rgb(236 255 255 / 48%) 27px 29px, transparent 32px 58px); mask-image: linear-gradient(180deg, #000 0%, transparent 67%); animation: aquarium-caustic-drift 28s ease-in-out infinite alternate; }
 .aquarium-waterline { position: absolute; z-index: 1; inset: 0 0 auto; height: 12px; border-radius: 50%; background: rgb(221 250 255 / 28%); }
 .aquarium-bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .aquarium-bubbles i { position: absolute; bottom: -24px; left: 12%; width: 11px; height: 11px; border: 1px solid rgb(255 255 255 / 56%); border-radius: 50%; animation: aquarium-rise 7s linear infinite; }
@@ -34,37 +35,54 @@
 .aquarium-bubbles i:nth-child(4) { left: 68%; width: 8px; height: 8px; animation-delay: -2s; animation-duration: 6s; }
 .aquarium-bubbles i:nth-child(5) { left: 83%; width: 12px; height: 12px; animation-delay: -4s; animation-duration: 10s; }
 .aquarium-bubbles i:nth-child(6) { left: 93%; width: 6px; height: 6px; animation-delay: -1s; animation-duration: 7s; }
-.aquarium-fish-anchor { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; transform-origin: center; transition: left 800ms cubic-bezier(.2,.75,.25,1), top 800ms cubic-bezier(.2,.75,.25,1); }
-.aquarium-fish-anchor-cruising { animation: aquarium-cruise 9s ease-in-out infinite; }
-.aquarium-fish-facing { transition: transform 650ms ease; }
-.aquarium-fish-anchor-cruising .aquarium-fish-facing { animation: aquarium-cruise-heading 9s ease-in-out infinite; }
-.aquarium-fish { width: clamp(150px, 27vw, 250px); overflow: visible; filter: drop-shadow(0 10px 9px rgb(7 43 60 / 20%)); transform: scale(var(--fish-scale)); transition: transform 800ms ease; }
-.aquarium-fish-body { fill: var(--fish-color); }
-.aquarium-fish-tail, .aquarium-fish-fin { fill: var(--fish-fin); }
-.aquarium-fish-patch { fill: none; stroke: var(--fish-accent); stroke-width: 10; stroke-linecap: round; opacity: .95; }
-.aquarium-fish-spines { fill: none; stroke: var(--fish-fin); stroke-width: 4; stroke-linecap: round; }
-.aquarium-fish-underfin { opacity: .88; }
-.aquarium-fish-angelfish .aquarium-fish-body { stroke: var(--fish-accent); stroke-width: 3; }
-.aquarium-fish-betta-fin { opacity: .9; }
-.aquarium-fish-guppy-fin { opacity: .95; }
-.aquarium-fish-koi-mark { stroke: #fff0cf; stroke-width: 13; }
-.aquarium-fish-mark-fine { stroke: #d8c3ff; stroke-width: 3; }
-.aquarium-fish-tang-mark { stroke: #f5d456; stroke-width: 7; }
-.aquarium-fish-clownfish-black .aquarium-fish-body { stroke: #f9fafb; stroke-width: 4; paint-order: stroke fill; }
-.aquarium-fish-clownfish-black .aquarium-fish-clown-stripes { stroke-width: 12; }
-.aquarium-fish-shark-gills { stroke-width: 3; stroke-linecap: round; }
-.aquarium-fish-teeth { fill: #f8fafc; stroke: #334155; stroke-width: 1; }
-.aquarium-fish-arowana-scales { stroke-width: 2; stroke-linecap: round; opacity: .72; }
+.aquarium-fish-anchor { position: absolute; z-index: 3; top: 49%; left: 50%; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); transform-origin: center; pointer-events: none; will-change: left, top; }
+.aquarium-fish-facing { transform: scaleX(var(--fish-facing, 1)) rotate(var(--fish-tilt, 0deg)); transform-origin: 50% 55%; transition: transform 140ms linear; }
+.aquarium-fish-art { display: block; width: clamp(190px, 31vw, 310px); overflow: visible; filter: drop-shadow(0 10px 9px rgb(7 43 60 / 24%)); transform: scale(var(--fish-scale)); transform-origin: center; animation: aquarium-stage-reveal 580ms cubic-bezier(.2,.75,.25,1) both; }
+.aquarium-roll-preview-fish .aquarium-fish-art { width: 130px; }
+.aquarium-fish-body { stroke: color-mix(in srgb, var(--fish-accent) 52%, #172b3a); stroke-width: 2.4; paint-order: stroke fill; }
+.aquarium-fish-body-shine { pointer-events: none; }
+.aquarium-fish-tail, .aquarium-fish-pelvic-fin, .aquarium-fish-pectoral-fin, .aquarium-fish-dorsal-fill { stroke: color-mix(in srgb, var(--fish-accent) 65%, #1e293b); stroke-width: 2; stroke-linejoin: round; }
+.aquarium-fish-tail { transform-origin: 94px 100px; animation: aquarium-tail-wag var(--tail-duration, 3.8s) ease-in-out infinite; }
+.aquarium-fish-pectoral-fin { transform-box: fill-box; transform-origin: 10% 10%; animation: aquarium-fin-flutter var(--fin-duration, 3.4s) ease-in-out infinite; }
+.aquarium-fish-dorsal { fill: none; stroke: var(--fish-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.aquarium-fish-ray-fin { stroke: var(--fish-marking); stroke-width: 3.5; }
+.aquarium-fish-flow-fin { stroke: var(--fish-accent); stroke-width: 2; }
+.aquarium-fish-rim-highlight { fill: none; stroke: rgb(255 255 255 / 48%); stroke-width: 3; stroke-linecap: round; }
+.aquarium-fish-eye-socket { fill: #fff; stroke: rgb(17 36 49 / 38%); stroke-width: 2; }
+.aquarium-fish-eye { fill: #142533; }
+.aquarium-fish-eye-glint { fill: #fff; }
+.aquarium-fish-gill { fill: none; stroke: var(--fish-accent); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.aquarium-fish-mouth { fill: none; stroke: #172b3a; stroke-width: 3; stroke-linecap: round; transition: d 120ms ease; }
+.aquarium-fish-mouth-biting { stroke-width: 4; }
+.aquarium-fish-prestige-glow { fill: rgb(255 234 166 / 9%); stroke: rgb(255 241 185 / 42%); stroke-width: 3; filter: drop-shadow(0 0 7px rgb(255 225 142 / 44%)); }
+.aquarium-fish-clown-bands { fill: none; stroke-linecap: round; }
+.aquarium-fish-clown-bands > path:first-child { stroke: rgb(35 31 27 / 78%); stroke-width: 13; }
+.aquarium-fish-clown-stripe { stroke: var(--fish-marking); stroke-width: 7; }
+.aquarium-fish-art-clownfish-black .aquarium-fish-body { stroke: #f8fafc; stroke-width: 4; }
+.aquarium-fish-art-clownfish-black .aquarium-fish-clown-bands > path:first-child { stroke: #d1d5db; }
+.aquarium-fish-koi-marks { fill: none; stroke: var(--fish-marking); stroke-width: 12; stroke-linecap: round; }
+.aquarium-fish-whale-marks { fill: #f8fafc; stroke: none; }
+.aquarium-fish-whale-belly { fill: none; stroke: #fff; stroke-width: 13; stroke-linecap: round; }
+.aquarium-fish-whale-tail-notch { fill: none; stroke: rgb(255 255 255 / 64%); stroke-width: 2; }
+.aquarium-fish-shark-details { fill: none; stroke: #e2e8f0; stroke-width: 3; stroke-linecap: round; }
+.aquarium-fish-teeth { fill: #fff; stroke: #334155; stroke-width: 1; }
+.aquarium-fish-arowana-details { fill: none; stroke: var(--fish-marking); stroke-width: 2.5; stroke-linecap: round; }
+.aquarium-fish-scales { fill: none; stroke: rgb(255 247 211 / 74%); stroke-width: 2; }
 .aquarium-fish-whisker { fill: none; stroke: var(--fish-accent); stroke-width: 2; stroke-linecap: round; }
-.aquarium-fish-eye { fill: #132b38; }
-.aquarium-fish-eye-glint { fill: white; }
-.aquarium-fish-gill { fill: none; stroke: var(--fish-accent); stroke-width: 2; opacity: .7; }
-.aquarium-fish-mouth { fill: none; stroke: #142d3b; stroke-width: 2; stroke-linecap: round; }
-.aquarium-fish-biting .aquarium-fish-mouth { animation: aquarium-bite 180ms ease-in-out infinite alternate; transform-origin: 205px 76px; }
-.aquarium-fish-biting { animation: aquarium-bob 220ms ease-in-out infinite alternate; }
+.aquarium-fish-seahorse-ridge { fill: none; stroke: var(--fish-marking); stroke-width: 3; stroke-linecap: round; opacity: .8; }
+.aquarium-fish-seahorse-mark { fill: none; stroke: var(--fish-marking); stroke-width: 3; }
+.aquarium-fish-puffer-spines { fill: none; stroke: var(--fish-fin); stroke-width: 4; stroke-linecap: round; }
+.aquarium-fish-puffer-dots { fill: var(--fish-marking); opacity: .78; }
+.aquarium-fish-tang-mark { fill: none; stroke: var(--fish-marking); stroke-width: 8; }
+.aquarium-fish-betta-mark, .aquarium-fish-guppy-mark { fill: none; stroke: var(--fish-marking); stroke-width: 3; stroke-linecap: round; }
+.aquarium-fish-lion-stripes { fill: none; stroke: var(--fish-marking); stroke-width: 6; stroke-linecap: round; }
+.aquarium-fish-angel-mark { fill: none; stroke: var(--fish-marking); stroke-width: 6; }
+.aquarium-fish-black-rim { fill: none; stroke: #f9fafb; stroke-width: 4; }
+.aquarium-fish-biting { animation: aquarium-bite-bob 180ms ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.aquarium-fish-stage-giant { filter: drop-shadow(0 10px 12px rgb(239 202 111 / 34%)); }
 .aquarium-fish-label { margin-top: -2px; padding: 3px 10px; border-radius: 99px; background: rgb(7 43 60 / 34%); color: white; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px rgb(0 0 0 / 35%); }
-.aquarium-pellet { position: absolute; z-index: 4; width: 10px; height: 10px; border: 1px solid #a55b19; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #ffe69b, #f6b54b 62%, #dd8732); box-shadow: 0 2px 6px rgb(34 56 65 / 24%); animation: aquarium-drop 720ms cubic-bezier(.35,.02,.7,1) forwards; }
-.aquarium-pellet-landed { animation: aquarium-pellet-drift 700ms ease-in-out infinite alternate; }
+.aquarium-pellet { position: absolute; z-index: 4; width: 10px; height: 10px; border: 1px solid #a55b19; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #ffe69b, #f6b54b 62%, #dd8732); box-shadow: 0 2px 6px rgb(34 56 65 / 24%); animation: aquarium-drop 1150ms cubic-bezier(.22,.38,.42,1) forwards; }
+.aquarium-pellet-landed { animation-play-state: paused; }
 .aquarium-bite-burst { position: absolute; z-index: 5; width: 12px; height: 12px; transform: translate(-50%, -50%); pointer-events: none; }
 .aquarium-bite-burst b { position: absolute; inset: -8px; border: 2px solid rgb(227 255 255 / 88%); border-radius: 50%; animation: aquarium-ripple 540ms ease-out both; }
 .aquarium-bite-burst i { position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; border-radius: 50%; background: #fff3a6; box-shadow: 0 0 10px #fff3a6; animation: aquarium-sparkle 480ms ease-out both; }
@@ -72,15 +90,27 @@
 .aquarium-bite-burst i:nth-child(2) { --sparkle-x: 22px; --sparkle-y: -20px; animation-delay: 40ms; }
 .aquarium-bite-burst i:nth-child(3) { --sparkle-x: -18px; --sparkle-y: 19px; animation-delay: 65ms; }
 .aquarium-bite-burst i:nth-child(4) { --sparkle-x: 20px; --sparkle-y: 17px; animation-delay: 20ms; }
-.aquarium-sand { position: absolute; z-index: 1; inset: auto 0 0; height: 37px; border-radius: 50% 50% 0 0 / 30% 30% 0 0; background: linear-gradient(180deg, #dfce91, #c3a968); }
-.aquarium-plant { position: absolute; z-index: 2; bottom: 23px; width: 62px; height: 120px; }
-.aquarium-plant-left { left: 8%; }
-.aquarium-plant-right { right: 9%; height: 88px; transform: scale(.85); }
-.aquarium-plant i { position: absolute; bottom: 0; left: 50%; width: 17px; height: 92px; border-radius: 100% 0 100% 0; background: #378d76; transform-origin: bottom center; }
-.aquarium-plant i:nth-child(1) { transform: rotate(-27deg); }
-.aquarium-plant i:nth-child(2) { height: 116px; transform: rotate(0); background: #45a182; }
-.aquarium-plant i:nth-child(3) { transform: rotate(27deg) scaleX(-1); }
+.aquarium-sand { position: absolute; z-index: 1; inset: auto 0 0; height: 37px; border-radius: 50% 50% 0 0 / 30% 30% 0 0; background: linear-gradient(180deg, #dfce91, #c3a968); pointer-events: none; }
+.aquarium-plant { position: absolute; bottom: 23px; width: 62px; height: 120px; pointer-events: none; }
+.aquarium-plant-back { z-index: 2; opacity: .55; }
+.aquarium-plant-back-left { left: 18%; height: 84px; transform: scale(.78); }
+.aquarium-plant-back-right { right: 20%; height: 102px; transform: scale(.72); }
+.aquarium-plant-front { z-index: 4; }
+.aquarium-plant-front-left { left: 5%; }
+.aquarium-plant-front-right { right: 6%; height: 92px; transform: scale(.85); }
+.aquarium-plant i { position: absolute; bottom: 0; left: 50%; width: 17px; height: 92px; border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #58b28b, #24745f); transform-origin: bottom center; animation: aquarium-plant-sway 8s ease-in-out infinite alternate; }
+.aquarium-plant i:nth-child(1) { transform: rotate(-27deg); animation-delay: -2s; }
+.aquarium-plant i:nth-child(2) { height: 116px; transform: rotate(0); background: linear-gradient(135deg, #6cc09a, #287d68); animation-delay: -4s; }
+.aquarium-plant i:nth-child(3) { transform: rotate(27deg) scaleX(-1); animation-delay: -1s; }
 .aquarium-tank-caption { position: absolute; z-index: 2; right: 16px; bottom: 45px; color: rgb(255 255 255 / 88%); font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgb(0 0 0 / 40%); }
+.aquarium-stage-up { position: absolute; z-index: 6; top: -20px; left: 50%; display: grid; min-width: 172px; justify-items: center; transform: translateX(-50%); color: #fff8d6; pointer-events: none; animation: aquarium-level-up 1.7s ease-out both; }
+.aquarium-stage-up::before { position: absolute; top: -54px; left: 50%; width: 114px; height: 114px; border: 2px solid rgb(255 245 192 / 82%); border-radius: 50%; content: ""; transform: translateX(-50%); animation: aquarium-level-ring 1.2s ease-out both; }
+.aquarium-stage-up i { position: absolute; top: -37px; left: 50%; width: 7px; height: 7px; border-radius: 50%; background: #fff5bf; box-shadow: 0 0 12px #fff2ad; animation: aquarium-level-sparkle 900ms ease-out both; }
+.aquarium-stage-up i:nth-child(1) { --spark-x: -48px; --spark-y: -34px; }
+.aquarium-stage-up i:nth-child(2) { --spark-x: 47px; --spark-y: -27px; animation-delay: 90ms; }
+.aquarium-stage-up i:nth-child(3) { --spark-x: -38px; --spark-y: 12px; animation-delay: 150ms; }
+.aquarium-stage-up i:nth-child(4) { --spark-x: 41px; --spark-y: 16px; animation-delay: 60ms; }
+.aquarium-stage-up b { position: relative; padding: 4px 9px; border: 1px solid rgb(255 247 205 / 50%); border-radius: 99px; background: rgb(28 75 91 / 78%); font-size: 11px; text-shadow: 0 1px 3px #173b4d; }
 .aquarium-growth { padding: 16px 4px 4px; }
 .aquarium-growth-heading, .aquarium-growth-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--text-muted); font-size: 12px; }
 .aquarium-growth-heading { margin-bottom: 9px; color: var(--text); font-size: 13px; }
@@ -118,18 +148,22 @@
 .aquarium-roll-odds li strong { color: var(--text); text-align: right; }
 .aquarium-roll-odds > small { color: var(--text-subtle); font-size: 11px; }
 @keyframes aquarium-rise { from { transform: translateY(0) scale(.65); opacity: 0; } 15% { opacity: .8; } to { transform: translateY(-390px) scale(1.15); opacity: 0; } }
-@keyframes aquarium-cruise { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(calc(-50% + 76px), calc(-50% + 7px)); } }
-@keyframes aquarium-cruise-heading { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
-@keyframes aquarium-drop { 0% { transform: translate(-50%, 0) scale(1); opacity: 1; } 72% { transform: translate(calc(-50% + var(--pellet-drift)), calc(var(--pellet-drop) * .78)) scale(.88); opacity: 1; } 100% { transform: translate(calc(-50% + var(--pellet-drift)), var(--pellet-drop)) scale(.72); opacity: .92; } }
-@keyframes aquarium-pellet-drift { from { transform: translate(-50%, -2px); } to { transform: translate(calc(-50% + var(--pellet-drift)), 2px); } }
-@keyframes aquarium-bite { from { transform: scale(.72); } to { transform: scale(1.3); } }
-@keyframes aquarium-bob { from { transform: scale(var(--fish-scale)) translateY(-2px); } to { transform: scale(var(--fish-scale)) translateY(2px); } }
+@keyframes aquarium-caustic-drift { from { background-position: 0 0; opacity: .1; } to { background-position: 38px 24px; opacity: .2; } }
+@keyframes aquarium-plant-sway { from { translate: -2px 0; } to { translate: 3px 0; } }
+@keyframes aquarium-stage-reveal { from { opacity: .55; transform: scale(.8); filter: brightness(1.16); } to { opacity: 1; transform: scale(var(--fish-scale)); filter: brightness(1); } }
+@keyframes aquarium-tail-wag { 0%, 100% { rotate: var(--tail-angle, 2deg); } 50% { rotate: calc(0deg - var(--tail-angle, 2deg)); } }
+@keyframes aquarium-fin-flutter { 0%, 100% { rotate: 2deg; } 50% { rotate: -3deg; } }
+@keyframes aquarium-bite-bob { from { translate: 0 -2px; } to { translate: 0 2px; } }
+@keyframes aquarium-level-up { 0% { opacity: 0; translate: 0 9px; } 20%, 78% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -12px; } }
+@keyframes aquarium-level-ring { from { scale: .42; opacity: .85; } to { scale: 1.45; opacity: 0; } }
+@keyframes aquarium-level-sparkle { from { translate: 0 0; opacity: 1; scale: .4; } to { translate: var(--spark-x) var(--spark-y); opacity: 0; scale: 0; } }
+@keyframes aquarium-drop { 0% { transform: translate(-50%, 0) scale(1); opacity: 1; } 35% { transform: translate(calc(-50% + var(--pellet-drift)), var(--pellet-drop-35)) scale(.96); } 72% { transform: translate(calc(-50% + var(--pellet-drift)), var(--pellet-drop-78)) scale(.86); opacity: 1; } 100% { transform: translate(calc(-50% + var(--pellet-drift)), var(--pellet-drop)) scale(.72); opacity: .92; } }
 @keyframes aquarium-ripple { from { transform: scale(.2); opacity: .9; } to { transform: scale(4); opacity: 0; } }
 @keyframes aquarium-sparkle { from { transform: translate(-50%, -50%) scale(.2); opacity: 1; } to { transform: translate(calc(-50% + var(--sparkle-x)), calc(-50% + var(--sparkle-y))) scale(0); opacity: 0; } }
 @media (max-width: 800px) { .aquarium-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .aquarium-control-grid { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .aquarium-stat { min-height: 104px; padding: 12px; } .aquarium-stat strong { font-size: 18px; } .aquarium-tank { min-height: 300px; } .aquarium-fish-anchor { top: 34%; } .aquarium-daily-claim { align-items: flex-start; flex-direction: column; } .aquarium-name-row { align-items: stretch; flex-direction: column; } .aquarium-growth-labels { flex-direction: column; gap: 3px; } .aquarium-roll-heading { align-items: flex-start; flex-direction: column; } .aquarium-roll-result { align-items: flex-start; flex-direction: column; gap: 10px; } .aquarium-roll-preview-fish { width: 100%; } .aquarium-roll-odds ul { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) {
-  .aquarium-bubbles i, .aquarium-fish-anchor, .aquarium-fish-biting, .aquarium-fish-biting .aquarium-fish-mouth, .aquarium-pellet, .aquarium-bite-burst b, .aquarium-bite-burst i { animation: none; }
-  .aquarium-fish-anchor, .aquarium-fish-facing, .aquarium-fish, .aquarium-xp-track span { transition: none; }
+  .aquarium-bubbles i, .aquarium-caustics, .aquarium-plant i, .aquarium-fish-art, .aquarium-fish-tail, .aquarium-fish-pectoral-fin, .aquarium-fish-biting, .aquarium-pellet, .aquarium-bite-burst b, .aquarium-bite-burst i, .aquarium-stage-up, .aquarium-stage-up::before, .aquarium-stage-up i { animation: none; }
+  .aquarium-fish-facing, .aquarium-fish-anchor, .aquarium-xp-track span { transition: none; }
   .aquarium-pellet { opacity: .9; }
 }
