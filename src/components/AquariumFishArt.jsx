@@ -1,126 +1,308 @@
 import { useId } from 'react'
 
-const STAGE_SHAPE = {
-  baby: { rx: 61, ry: 43, eye: 7.2, fin: 22, tail: 30 },
-  juvenile: { rx: 75, ry: 35, eye: 5.6, fin: 29, tail: 43 },
-  adult: { rx: 83, ry: 34, eye: 4.8, fin: 38, tail: 54 },
-  giant: { rx: 93, ry: 37, eye: 5.2, fin: 51, tail: 68 },
+const GROWTH_SHAPE = {
+  baby: { bodyX: 0.88, bodyY: 1.14, eye: 8.2, fin: 0.62, tail: 0.68 },
+  juvenile: { bodyX: 0.94, bodyY: 1.07, eye: 6.3, fin: 0.83, tail: 0.86 },
+  adult: { bodyX: 1, bodyY: 1, eye: 5.2, fin: 1, tail: 1 },
+  giant: { bodyX: 1.05, bodyY: 1.03, eye: 5.6, fin: 1.3, tail: 1.34 },
 }
 
-function bodyPath(variant, rx, ry) {
-  const left = 170 - rx
-  const right = 170 + rx
-
-  if (variant === 'seahorse') {
-    return 'M166 39c-30-17-59 3-57 31 1 18 18 24 15 39-2 13-22 19-21 36 1 15 21 19 31 7 5-6 1-13-5-12-5 1-3 7 1 7-13 3-14-12-2-19 24-15 18-42 25-57 7-17 25-24 31-38 5 12 19 15 31 10-10-19-25-28-49-24Z'
-  }
-  if (variant === 'whale') {
-    return `M${left} 100C${left + 18} ${100 - ry} 145 70 220 88C249 78 263 87 278 100C260 119 235 133 202 134C154 138 ${left + 30} 130 ${left} 100Z`
-  }
-  if (variant === 'shark') {
-    return `M${left} 100C${left + 20} 68 155 62 205 75L230 66 217 86Q260 88 291 100Q260 114 217 119L230 138 205 126C155 140 ${left + 22} 130 ${left} 100Z`
-  }
-  if (variant === 'arowana') {
-    return `M${left} 100C${left + 24} ${100 - ry * 0.72} 135 ${100 - ry * 0.9} 205 ${100 - ry * 0.52}C230 84 249 90 263 100C249 110 230 116 205 ${100 + ry * 0.52}C135 ${100 + ry * 0.9} ${left + 24} ${100 + ry * 0.72} ${left} 100Z`
-  }
-  if (variant === 'angelfish') {
-    return `M${left} 100C${left + 24} ${100 - ry - 8} 155 ${61 - ry * 0.2} 222 ${102 - ry * 0.55}C244 108 261 116 273 126C261 138 240 145 219 151C152 165 ${left + 24} 130 ${left} 100Z`
-  }
-  if (variant === 'puffer') {
-    return `M${left + 12} 100C${left + 12} ${100 - ry - 8} 130 ${100 - ry - 20} 170 ${100 - ry - 20}S${right} ${100 - ry - 8} ${right} 100C${right} ${100 + ry + 8} 210 ${100 + ry + 20} 170 ${100 + ry + 20}S${left + 12} ${100 + ry + 8} ${left + 12} 100Z`
-  }
-  return `M${left} 100C${left + 14} ${100 - ry * 1.1} ${170 - rx * 0.16} ${100 - ry * 1.28} ${170 + rx * 0.35} ${100 - ry * 0.72}C${170 + rx * 0.82} ${100 - ry * 0.35} ${right - 5} ${100 - ry * 0.22} ${right} 100C${right - 5} ${100 + ry * 0.25} ${170 + rx * 0.78} ${100 + ry * 0.92} ${170 + rx * 0.25} ${100 + ry * 0.95}C${170 - rx * 0.25} ${100 + ry * 1.05} ${left + 15} ${100 + ry * 0.55} ${left} 100Z`
+const ANATOMY = {
+  koi: {
+    body: 'M55 100C72 77 107 65 148 69C190 64 226 75 254 90Q266 95 275 100Q266 105 254 110C226 125 190 136 148 131C107 135 72 123 55 100Z',
+    tail: 'M76 91Q55 73 28 58Q37 82 46 100Q37 118 28 142Q55 127 76 109Z',
+    dorsal: 'M111 77Q143 57 175 72Q154 80 135 88Z',
+    anal: 'M123 120Q151 144 180 128L151 119Z',
+    pectoral: 'M177 104Q200 107 213 131Q191 125 174 115Z',
+    pelvic: 'M145 122Q156 142 171 137L164 120Z',
+    eye: [244, 91],
+    gills: 'M211 82Q197 99 211 117',
+    mouth: 'M262 101q8 5 15 0',
+    rim: 'M91 83Q143 59 205 76',
+  },
+  guppy: {
+    body: 'M69 100C88 83 120 76 157 81C195 82 229 90 257 97Q265 100 257 103C229 111 195 119 157 119C120 124 88 116 69 100Z',
+    tail: 'M77 100Q55 80 20 63Q29 88 38 100Q29 112 20 137Q56 121 77 100Z',
+    dorsal: 'M136 81Q154 57 181 72L167 85Z',
+    anal: 'M142 118Q164 146 188 124L164 116Z',
+    pectoral: 'M191 103Q207 109 210 125Q195 120 185 112Z',
+    pelvic: 'M154 117Q162 132 174 126L168 116Z',
+    eye: [244, 93],
+    gills: 'M211 84Q201 100 211 115',
+    mouth: 'M258 99q7 3 12 0',
+    rim: 'M103 87Q152 68 211 86',
+  },
+  'clownfish-orange': null,
+  'clownfish-red': null,
+  'clownfish-black': null,
+  angelfish: {
+    body: 'M88 100Q126 79 166 57Q192 48 215 68Q239 83 260 100Q239 117 215 132Q192 151 166 143Q126 121 88 100Z',
+    tail: 'M91 100Q66 81 43 73L51 100 43 127Q68 118 91 100Z',
+    dorsal: 'M133 75Q158 38 193 30Q184 58 174 70Z',
+    anal: 'M134 124Q160 162 192 171Q181 143 171 130Z',
+    pectoral: 'M204 99Q222 108 225 127Q208 119 198 109Z',
+    pelvic: 'M214 121Q227 147 230 169Q215 151 209 127Z',
+    eye: [242, 94],
+    gills: 'M218 78Q202 100 218 122',
+    mouth: 'M257 100q7 4 12 0',
+    rim: 'M132 88Q170 61 215 78',
+  },
+  puffer: {
+    body: 'M92 100C92 66 119 42 158 40C199 37 232 62 239 91Q253 100 239 110C231 141 200 161 162 160C122 159 93 137 92 100Z',
+    tail: 'M239 95Q259 84 281 88Q272 100 281 112Q258 117 239 106Z',
+    dorsal: 'M158 44Q174 26 190 43L178 53Z',
+    anal: 'M170 156Q185 173 199 154L185 149Z',
+    pectoral: 'M221 103Q242 107 247 123Q229 121 217 113Z',
+    pelvic: 'M174 149Q183 163 195 155L188 147Z',
+    eye: [218, 78],
+    gills: 'M205 87Q195 100 205 113',
+    mouth: 'M242 98q7 3 12 0',
+    rim: 'M119 76Q161 48 205 70',
+  },
+  tang: {
+    body: 'M64 100C79 72 116 60 155 64C188 64 211 77 231 91L253 91Q264 100 253 109L231 109C211 123 188 136 155 136C116 140 79 128 64 100Z',
+    tail: 'M75 100Q53 82 31 72L41 100 31 128Q54 117 75 100Z',
+    dorsal: 'M109 70Q150 54 194 71L177 81Q141 71 109 84Z',
+    anal: 'M113 123Q151 146 192 126L174 117Q143 130 113 116Z',
+    pectoral: 'M180 103Q202 109 210 129Q190 122 176 113Z',
+    pelvic: 'M137 125Q149 139 162 133L155 122Z',
+    eye: [232, 89],
+    gills: 'M203 79Q188 100 203 121',
+    mouth: 'M252 100q7 3 11 0',
+    rim: 'M91 84Q144 61 196 77',
+  },
+  betta: {
+    body: 'M73 100C94 81 124 73 163 77C201 79 232 90 255 97Q264 100 255 103C232 112 201 122 163 123C124 127 94 118 73 100Z',
+    tail: 'M78 100C60 79 43 58 22 45Q29 76 40 100Q29 124 22 155C45 142 63 121 78 100Z',
+    dorsal: 'M117 78Q139 43 183 53Q169 72 155 84Z',
+    anal: 'M122 119Q151 158 193 148Q174 128 160 116Z',
+    pectoral: 'M185 103Q208 111 211 131Q192 123 178 113Z',
+    pelvic: 'M152 119Q159 142 171 139L165 118Z',
+    eye: [243, 91],
+    gills: 'M207 82Q194 100 207 118',
+    mouth: 'M257 100q7 4 13 0',
+    rim: 'M98 86Q150 68 211 85',
+  },
+  lionfish: {
+    body: 'M70 100C90 80 121 72 159 76C196 78 225 89 246 97Q255 100 246 104C225 113 196 123 159 125C121 128 90 120 70 100Z',
+    tail: 'M75 100Q53 81 31 69L39 100 31 131Q55 118 75 100Z',
+    dorsal: 'M100 78L82 33 111 67 119 24 135 69 153 25 161 72 185 39 181 80Z',
+    anal: 'M108 119L94 158 127 128 143 166 157 125 182 153 176 119Z',
+    pectoral: 'M174 101Q204 78 225 48Q222 91 207 105Q228 112 236 146Q207 127 177 112Z',
+    pelvic: 'M143 121L130 148 155 128Z',
+    eye: [232, 91],
+    gills: 'M201 83Q190 100 201 117',
+    mouth: 'M249 100q7 4 12 0',
+    rim: 'M99 86Q148 67 204 83',
+  },
+  seahorse: {
+    body: 'M181 48Q193 37 208 43L224 51Q216 60 202 62Q212 76 205 91Q200 104 183 113Q168 123 167 139Q166 150 176 151Q184 150 181 144Q192 144 190 153Q187 166 170 164Q146 161 148 141Q150 122 168 108Q181 96 181 84Q181 74 170 69Q153 61 159 47Q165 34 181 48Z',
+    tail: '',
+    dorsal: 'M169 75Q153 64 158 88Q164 102 176 105Z',
+    anal: '',
+    pectoral: 'M188 71Q204 73 201 86Q192 84 185 80Z',
+    pelvic: '',
+    eye: [203, 49],
+    gills: 'M183 67Q174 76 181 84',
+    mouth: 'M220 52q10 0 16 4',
+    rim: 'M165 50Q181 41 199 48',
+  },
+  whale: {
+    body: 'M51 103C70 81 103 70 139 72C174 62 209 72 240 86Q261 90 280 100Q263 111 240 115C211 132 176 140 139 131C104 135 72 124 51 103Z',
+    tail: 'M67 96Q45 80 25 66Q32 87 43 100Q32 114 25 135Q47 122 67 106Z',
+    dorsal: 'M141 76Q154 60 160 28Q177 19 184 28Q181 60 195 76Q169 69 141 82Z',
+    anal: 'M155 128Q166 141 180 132L170 125Z',
+    pectoral: 'M167 111Q190 121 202 144Q179 137 159 121Z',
+    pelvic: '',
+    eye: [244, 91],
+    gills: '',
+    mouth: 'M269 101q7 3 12 0',
+    rim: 'M81 85Q130 65 156 72',
+  },
+  shark: {
+    body: 'M52 100C76 78 111 67 155 69C194 69 222 79 250 91L280 95Q291 97 300 100Q291 104 280 106L250 110C222 122 194 131 155 131C111 133 76 122 52 100Z',
+    tail: 'M70 100L30 65Q39 89 45 100Q39 112 30 137L70 104 93 130 84 103 94 72Z',
+    dorsal: 'M142 74L160 35Q166 31 171 37L183 76Z',
+    anal: 'M137 124L151 151 163 125Z',
+    pectoral: 'M166 108Q193 111 218 142Q188 134 160 119Z',
+    pelvic: 'M119 121Q132 140 146 128L137 119Z',
+    eye: [270, 91],
+    gills: 'M226 83l-7 29m16-32-7 32m16-29-7 28m16-25-6 23',
+    mouth: 'M284 101q6 3 11 0',
+    rim: 'M84 87Q144 62 205 80',
+  },
+  arowana: {
+    body: 'M38 100C62 78 98 69 147 72C195 72 236 81 266 94Q279 97 286 100Q278 104 266 107C236 119 195 128 147 128C98 131 62 122 38 100Z',
+    tail: 'M53 100Q31 83 12 72Q20 91 25 100Q20 111 12 130Q32 117 53 100Z',
+    dorsal: 'M72 79Q125 61 178 70Q216 72 249 87L225 91Q174 81 127 88Z',
+    anal: 'M83 119Q135 143 194 128Q223 122 247 109L225 107Q168 125 119 117Z',
+    pectoral: 'M200 104Q222 111 230 128Q209 121 193 113Z',
+    pelvic: 'M143 122Q155 136 169 129L162 119Z',
+    eye: [263, 89],
+    gills: 'M237 82Q224 100 237 118',
+    mouth: 'M278 99q5 4 10 1',
+    rim: 'M70 86Q139 65 207 81',
+  },
 }
 
-function tailShape(variant, tail) {
-  if (variant === 'seahorse') return ''
-  if (variant === 'whale') {
-    return `M93 100  ${93 - tail} ${100 - tail * 0.62}q${tail * 0.12} ${tail * 0.56} 0 ${tail * 1.24}L93 108l18 10-3-18 3-18z`
-  }
-  if (variant === 'shark') {
-    return `M92 100  ${92 - tail} ${100 - tail * 0.76}q${tail * 0.16} ${tail * 0.66} 0 ${tail * 1.4}l${tail} ${-tail * 0.45} 17 ${tail * 0.44}-4-18 4-18-17 ${tail * 0.44}z`
-  }
-  if (variant === 'betta' || variant === 'guppy') {
-    return `M94 100Q${78 - tail * 0.25} ${100 - tail * 0.82} ${38 - tail * 0.22} ${100 - tail}q${tail * 0.23} ${tail * 0.49} 4 ${tail}Q${38 - tail * 0.22} ${100 + tail} ${94} 100Z`
-  }
-  if (variant === 'angelfish') {
-    return `M94 100  ${42 - tail * 0.18} ${100 - tail * 0.88}l${tail * 0.42} ${tail * 0.86}z`
-  }
-  if (variant === 'puffer') {
-    return `M101 100  ${89 - tail * 0.52} ${100 - tail * 0.4}q${tail * 0.18} ${tail * 0.4} 0 ${tail * 0.8}z`
-  }
-  return `M94 100Q${74 - tail * 0.28} ${100 - tail * 0.65} ${40 - tail * 0.2} ${100 - tail * 0.66}q${tail * 0.18} ${tail * 0.66} 0 ${tail * 1.32}Q${75 - tail * 0.28} ${100 + tail * 0.65} 94 100Z`
+const CLOWNFISH_BODY = 'M72 100C73 76 98 59 138 58C184 56 224 71 251 88Q266 93 276 100Q266 107 251 112C224 129 184 144 138 142C98 141 73 124 72 100Z'
+const CLOWNFISH = {
+  body: CLOWNFISH_BODY,
+  tail: 'M76 92Q56 76 36 70Q45 87 47 100Q45 113 36 130Q57 124 76 108Z',
+  dorsal: 'M111 69Q137 48 173 59Q158 70 144 78Z',
+  anal: 'M122 126Q149 149 177 135L158 123Z',
+  pectoral: 'M175 103Q202 107 213 131Q188 126 172 115Z',
+  pelvic: 'M144 124Q157 141 170 135L161 121Z',
+  eye: [245, 88],
+  gills: 'M210 80Q196 100 210 120',
+  mouth: 'M264 101q8 4 14 0',
+  rim: 'M100 77Q150 53 205 73',
 }
 
-function DorsalFin({ variant, fin }) {
-  if (variant === 'shark') return <path className="aquarium-fish-dorsal" d={`M150 69 168 ${69 - fin}l17 ${fin + 3}m-35 62 22 ${fin - 4} 18-23`} />
-  if (variant === 'angelfish') return <path className="aquarium-fish-dorsal" d={`M122 78 132 ${62 - fin}q18-13 37 ${fin - 8}l-20 25`} />
-  if (variant === 'lionfish') return <path className="aquarium-fish-dorsal aquarium-fish-ray-fin" d={`M113 72 92 ${61 - fin}m34 8-8 ${-fin - 5}m26 7 8 ${-fin - 7}m17 12 25 ${-fin + 1}`} />
-  if (variant === 'betta') return <path className="aquarium-fish-dorsal aquarium-fish-flow-fin" d={`M116 72q28 ${-fin - 11} 67 ${-fin + 1}q-13 20-49 35`} />
-  if (variant === 'whale') return <path className="aquarium-fish-dorsal" d={`M163 67q12 ${-fin - 2} 26 1l-14 16`} />
-  if (variant === 'arowana') return <path className="aquarium-fish-dorsal" d={`M105 72q65 ${-fin * 0.65} 127 ${-fin * 0.18}l-22 13`} />
-  if (variant === 'seahorse') return <path className="aquarium-fish-dorsal aquarium-fish-ray-fin" d={`M119 70q-17 ${-fin * 0.5} 0 ${-fin}q21 ${fin * 0.3} 12 ${fin * 0.9}`} />
-  return <path className="aquarium-fish-dorsal" d={`M119 70q22 ${-fin} 61-2l-19 23`} />
+const BITE_MOUTHS = {
+  koi: 'M262 98q8 12 16 0',
+  guppy: 'M258 96q7 11 13 0',
+  'clownfish-orange': 'M264 97q8 12 16 0',
+  'clownfish-red': 'M264 97q8 12 16 0',
+  'clownfish-black': 'M264 97q8 12 16 0',
+  angelfish: 'M257 96q8 12 15 0',
+  puffer: 'M241 94q8 13 15 0',
+  tang: 'M252 96q7 12 14 0',
+  betta: 'M257 96q8 12 15 0',
+  lionfish: 'M249 96q7 12 14 0',
+  seahorse: 'M220 48q9 10 16 4',
+  whale: 'M269 97q8 12 15 0',
+  shark: 'M284 97q6 12 13 0',
+  arowana: 'M278 96q6 11 12 2',
 }
 
-function SpeciesMarkings({ variant, stage, id }) {
+const TAIL_PIVOT_X = {
+  koi: 76,
+  guppy: 77,
+  'clownfish-orange': 76,
+  'clownfish-red': 76,
+  'clownfish-black': 76,
+  angelfish: 91,
+  puffer: 239,
+  tang: 75,
+  betta: 78,
+  lionfish: 75,
+  seahorse: 160,
+  whale: 67,
+  shark: 70,
+  arowana: 53,
+}
+
+function speciesAnatomy(variant) {
+  if (variant.startsWith('clownfish')) return CLOWNFISH
+  return ANATOMY[variant] ?? ANATOMY.koi
+}
+
+function renderMarkings(variant, stage, id) {
   if (variant.startsWith('clownfish')) {
-    const stripes = stage.id === 'baby'
-      ? 'M111 78q12 22 0 44'
-      : 'M111 73q15 27 0 54m57-66q16 39 0 78'
+    const bars = stage.id === 'baby'
+      ? ['M119 61Q137 100 119 139']
+      : ['M111 61Q128 100 111 139', 'M166 58Q182 100 166 142', 'M218 73Q231 100 218 127']
     return (
-      <g className="aquarium-fish-clown-bands">
-        <path d={stripes} />
-        <path className="aquarium-fish-clown-stripe" d={stripes} />
+      <g className="aquarium-fish-clown-bars">
+        {bars.map((path) => <path key={`${id}-dark-${path}`} className="aquarium-fish-clown-bar-edge" d={path} />)}
+        {bars.map((path) => <path key={`${id}-light-${path}`} className="aquarium-fish-clown-bar" d={path} />)}
       </g>
     )
   }
-  if (variant === 'koi') {
-    const mark = stage.id === 'baby' ? 'M123 80q-12 13-2 25' : 'M113 74q-17 16-4 34m35-37q-12 17 1 31'
-    const secondMark = stage.id === 'baby' ? 'M157 106q-10 9-1 18' : 'M155 76q-11 17 2 31'
-    return <g className="aquarium-fish-koi-marks"><path d={mark} /><path d={secondMark} /></g>
-  }
+
   if (variant === 'whale') {
-    return <g className="aquarium-fish-whale-marks"><path d="M111 126q48 26 100-4" /><ellipse cx="194" cy="85" rx="13" ry="7" /></g>
+    return (
+      <g className="aquarium-fish-orca-marks">
+        <path className="aquarium-fish-orca-saddle" d="M145 72Q174 63 205 73L224 84Q190 80 160 88Z" />
+        <path className="aquarium-fish-orca-belly" d="M72 107Q116 127 156 119Q201 132 251 108Q230 137 183 137Q118 141 72 116Z" />
+        <path className="aquarium-fish-orca-eye-patch" d="M231 83Q243 75 253 83Q260 90 251 96Q239 99 231 91Z" />
+      </g>
+    )
   }
+
+  if (variant === 'koi') {
+    return (
+      <g className="aquarium-fish-koi-marks">
+        <path d="M103 71Q122 66 137 75Q145 84 133 90Q115 94 103 86Z" />
+        <path d="M153 111Q172 103 190 112Q198 119 184 126Q164 130 153 122Z" />
+        <path d="M211 78Q226 76 238 85L232 96Q218 99 209 90Z" />
+      </g>
+    )
+  }
+
+  if (variant === 'guppy') {
+    return (
+      <g className="aquarium-fish-guppy-marks">
+        <path d="M117 88Q148 75 179 84M116 110Q147 122 179 111" />
+        {stage.id !== 'baby' && <><circle cx="143" cy="96" r="3" /><circle cx="164" cy="104" r="2.5" /></>}
+      </g>
+    )
+  }
+
+  if (variant === 'angelfish') {
+    return <g className="aquarium-fish-angel-marks"><path d="M143 70Q162 100 143 130M178 57Q193 100 178 143M207 68Q221 100 207 132" /></g>
+  }
+
+  if (variant === 'puffer') {
+    return (
+      <g className="aquarium-fish-puffer-marks">
+        <circle cx="137" cy="75" r="4" /><circle cx="171" cy="66" r="3" /><circle cx="194" cy="83" r="4" />
+        {stage.id !== 'baby' && <><circle cx="146" cy="116" r="3.5" /><circle cx="184" cy="128" r="4" /><circle cx="214" cy="108" r="3" /></>}
+      </g>
+    )
+  }
+
+  if (variant === 'tang') {
+    return <g className="aquarium-fish-tang-marks"><path d="M116 70Q142 100 116 130" /><path d="M132 69Q157 100 132 134" /></g>
+  }
+
+  if (variant === 'betta') {
+    return <g className="aquarium-fish-betta-marks"><path d="M106 88Q145 72 184 85M106 112Q145 128 184 115" /></g>
+  }
+
+  if (variant === 'lionfish') {
+    return <g className="aquarium-fish-lion-marks"><path d="M99 78Q112 100 99 122M126 72Q141 100 126 127M153 75Q168 100 153 124M180 81Q192 100 180 117" /></g>
+  }
+
+  if (variant === 'seahorse') {
+    return <g className="aquarium-fish-seahorse-marks"><path d="M169 66q9 3 16 0m-15 12q9 4 17 1m-19 13q9 4 18 1m-19 14q8 4 16 2m-20 13q8 4 14 2" /></g>
+  }
+
   if (variant === 'shark') {
-    return <g className="aquarium-fish-shark-marks"><path d="M104 125q54 21 112-4" /><path d="M193 104q8 5 17 0" /></g>
+    return <g className="aquarium-fish-shark-marks"><path d="M72 101Q125 84 174 91" /><path d="M201 113Q225 121 248 109" /></g>
   }
+
   if (variant === 'arowana' && stage.id !== 'baby') {
-    return <g className="aquarium-fish-scales">{Array.from({ length: 12 }, (_, index) => {
-      const x = 122 + (index % 6) * 17
-      const y = index < 6 ? 88 : 109
-      return <path key={`${id}-scale-${index}`} d={`M${x} ${y}q7-8 14 0`} />
-    })}</g>
+    return (
+      <g className="aquarium-fish-arowana-scales">
+        {Array.from({ length: stage.id === 'giant' ? 24 : 16 }, (_, index) => {
+          const x = 81 + (index % 8) * 21
+          const y = index < 8 ? 87 : index < 16 ? 101 : 115
+          return <path key={`${id}-scale-${index}`} d={`M${x} ${y}q8-8 16 0`} />
+        })}
+      </g>
+    )
   }
-  if (variant === 'tang') return <path className="aquarium-fish-tang-mark" d="M116 72q21 28 0 56" />
-  if (variant === 'betta' && stage.id !== 'baby') return <path className="aquarium-fish-betta-mark" d="M118 86q27-15 55-8m-55 37q27 15 55 8" />
-  if (variant === 'lionfish' && stage.id !== 'baby') return <g className="aquarium-fish-lion-stripes"><path d="M108 72q14 27 1 54m29-62q14 33 0 68m29-62q13 31 0 59" /></g>
-  if (variant === 'angelfish' && stage.id !== 'baby') return <path className="aquarium-fish-angel-mark" d="M134 72q17 28 0 56" />
-  if (variant === 'puffer') return <g className="aquarium-fish-puffer-dots"><circle cx="133" cy="83" r="3" /><circle cx="156" cy="73" r="2.5" />{stage.id !== 'baby' && <><circle cx="181" cy="88" r="3" /><circle cx="148" cy="119" r="2.5" /></>}</g>
-  if (variant === 'guppy' && stage.id !== 'baby') return <path className="aquarium-fish-guppy-mark" d="M113 86q20-14 39-7m-38 35q20 14 39 7" />
-  if (variant === 'seahorse' && stage.id !== 'baby') return <g className="aquarium-fish-seahorse-mark"><path d="M126 81q14-8 27 0m-25 15q15-7 26 2m-27 12q13-5 22 3" /></g>
+
   return null
 }
 
 export default function AquariumFishArt({ species, stage, biting = false }) {
   const rawId = useId()
-  const id = rawId.replace(/:/g, '')
-  const shape = STAGE_SHAPE[stage.id] ?? STAGE_SHAPE.adult
+  const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '')
+  const shape = GROWTH_SHAPE[stage.id] ?? GROWTH_SHAPE.adult
   const variant = species.variant
-  const isBaby = stage.id === 'baby'
+  const anatomy = speciesAnatomy(variant)
   const isGiant = stage.id === 'giant'
-  const body = bodyPath(variant, shape.rx, shape.ry)
-  const tail = tailShape(variant, shape.tail)
-  const eyeRadius = shape.eye
-  const eyeX = variant === 'seahorse' ? 164 : 225
-  const eyeY = variant === 'seahorse' ? 49 : isBaby ? 86 : 88
-  const pectoralFin = `M165 105q${shape.fin * 0.6} 3 ${shape.fin} ${shape.fin * 0.82}q-${shape.fin * 0.8} 8-${shape.fin * 1.28}-${shape.fin * 0.23}`
-  const pelvicFin = `M138 126q10 ${shape.fin * 0.7} 31 ${shape.fin * 0.5}l-16-${shape.fin * 0.75}`
+  const mouth = biting ? BITE_MOUTHS[variant] ?? anatomy.mouth : anatomy.mouth
+  const bodyTransform = `translate(160 100) scale(${shape.bodyX} ${shape.bodyY}) translate(-160 -100)`
+  const finTransform = `translate(160 100) scale(1 ${shape.fin}) translate(-160 -100)`
+  const tailPivotX = TAIL_PIVOT_X[variant] ?? 76
+  const tailTransform = `translate(${tailPivotX} 100) scale(${shape.tail} 1) translate(-${tailPivotX} -100)`
 
   return (
     <svg
-      key={`${species.id}-${stage.id}`}
       className={`aquarium-fish-art aquarium-fish-art-${variant} aquarium-fish-stage-${stage.id}${biting ? ' aquarium-fish-biting' : ''}`}
       style={{
         '--fish-scale': stage.scale,
@@ -134,89 +316,77 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
       aria-label={`${species.name}, giai đoạn ${stage.name}`}
     >
       <defs>
-        <linearGradient id={`${id}-body`} x1="0" y1="0" x2="0.9" y2="1">
+        <linearGradient id={`${id}-body`} x1="0" y1="0" x2=".85" y2="1">
           <stop offset="0" stopColor={species.palette.accent} stopOpacity=".9" />
-          <stop offset=".32" stopColor={species.palette.body} />
+          <stop offset=".3" stopColor={species.palette.body} />
           <stop offset="1" stopColor={species.palette.fin} />
         </linearGradient>
         <linearGradient id={`${id}-fin`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={species.palette.accent} stopOpacity=".92" />
+          <stop offset="0" stopColor={species.palette.accent} stopOpacity=".88" />
           <stop offset="1" stopColor={species.palette.fin} />
         </linearGradient>
-        <radialGradient id={`${id}-shine`} cx=".3" cy=".24" r=".78">
-          <stop offset="0" stopColor="#fff" stopOpacity=".42" />
-          <stop offset=".55" stopColor="#fff" stopOpacity=".08" />
+        <radialGradient id={`${id}-shine`} cx=".27" cy=".2" r=".85">
+          <stop offset="0" stopColor="#fff" stopOpacity=".48" />
+          <stop offset=".48" stopColor="#fff" stopOpacity=".1" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
+        <clipPath id={`${id}-body-clip`} clipPathUnits="userSpaceOnUse">
+          <path d={anatomy.body} />
+        </clipPath>
       </defs>
 
-      {isGiant && <ellipse className="aquarium-fish-prestige-glow" cx="169" cy="101" rx="139" ry="72" />}
-
-      <g className="aquarium-fish-tail-group">
-      {tail && <path className="aquarium-fish-tail" d={tail} fill={`url(#${id}-fin)`} />}
-        {variant === 'whale' && <path className="aquarium-fish-whale-tail-notch" d="M77 75q16 17 33 8m-33 42q17-17 33-8" />}
-      </g>
-
-      <g className="aquarium-fish-fin-layer">
-        <path className="aquarium-fish-dorsal-fill" d={variant === 'lionfish'
-          ? `M107 74 86 ${63 - shape.fin}l20 ${shape.fin * 0.35} 9-${shape.fin} 10 ${shape.fin * 0.75} 22-${shape.fin * 0.6} 4 ${shape.fin * 0.86} 28-${shape.fin * 0.35} 12 ${shape.fin * 0.85} 29-4-18 19`
-          : variant === 'shark'
-            ? `M148 73 168 ${72 - shape.fin}l18 ${shape.fin + 4}m-55 58 25 ${shape.fin - 5} 22-24`
-            : variant === 'angelfish'
-              ? `M121 79 132 ${68 - shape.fin}q18-12 41 ${shape.fin - 10}l-20 27m-34 21 13 ${shape.fin + 5} 26-34`
-              : variant === 'betta'
-                ? `M114 74q30 ${-shape.fin - 11} 74 ${-shape.fin + 4}q-13 25-53 38m-20 10q26 ${shape.fin + 8} 73 ${shape.fin - 1}q-16-24-51-35`
-                : variant === 'whale'
-                  ? `M162 73q11 ${-shape.fin * 0.6} 25 0l-14 14`
-                  : variant === 'seahorse'
-                    ? `M122 72q-19 ${-shape.fin * 0.35} 0 ${-shape.fin}q23 ${shape.fin * 0.25} 14 ${shape.fin * 0.9}`
-                    : `M118 75q26 ${-shape.fin} 65-5l-19 25m-40 27q23 ${shape.fin} 52 1l-18-25`}
-          fill={`url(#${id}-fin)`} />
-        <DorsalFin variant={variant} fin={shape.fin} />
-      </g>
-
-      <path className="aquarium-fish-body" d={body} fill={`url(#${id}-body)`} />
-      <path className="aquarium-fish-body-shine" d={body} fill={`url(#${id}-shine)`} />
-      <path className="aquarium-fish-pelvic-fin" d={pelvicFin} fill={`url(#${id}-fin)`} />
-      <path className="aquarium-fish-pectoral-fin" d={pectoralFin} fill={`url(#${id}-fin)`} />
-      {!isBaby && <path className="aquarium-fish-rim-highlight" d="M103 83q47-40 111-14" />}
-      <SpeciesMarkings variant={variant} stage={stage} id={id} />
-
-      {variant === 'shark' && (
-        <g className="aquarium-fish-shark-details">
-          <path d="M177 86v19m9-22v22m9-20v18" />
-          <path className="aquarium-fish-teeth" d="m224 99 5 7 5-7 5 7 5-7 5 7" />
+      {isGiant && <ellipse className="aquarium-fish-prestige-glow" cx="160" cy="100" rx="145" ry="78" />}
+      <g className="aquarium-fish-creature" transform={bodyTransform}>
+        <g className="aquarium-fish-rear-fins" transform={finTransform}>
+          {anatomy.tail && (
+            <g transform={tailTransform}>
+              <path
+                className="aquarium-fish-tail"
+                d={anatomy.tail}
+                fill={variant === 'tang' ? species.palette.marking : `url(#${id}-fin)`}
+              />
+            </g>
+          )}
+          <path className="aquarium-fish-dorsal-fill" d={anatomy.dorsal} fill={`url(#${id}-fin)`} />
+          {anatomy.anal && <path className="aquarium-fish-anal-fin" d={anatomy.anal} fill={`url(#${id}-fin)`} />}
+          {anatomy.pelvic && <path className="aquarium-fish-pelvic-fin" d={anatomy.pelvic} fill={`url(#${id}-fin)`} />}
         </g>
-      )}
-      {variant === 'whale' && <path className="aquarium-fish-whale-belly" d="M110 119q53 31 111 1" />}
-      {variant === 'arowana' && (
-        <g className="aquarium-fish-arowana-details">
-          <path d="m247 94 13-8m-13 13 14 5" />
-          {!isBaby && Array.from({ length: 10 }, (_, index) => (
-            <path key={`${id}-dragon-scale-${index}`} d={`M${126 + (index % 5) * 19} ${index < 5 ? 88 : 109}q8-8 16 0`} />
-          ))}
-        </g>
-      )}
-      {variant === 'seahorse' && <path className="aquarium-fish-seahorse-ridge" d="M129 48q25 5 34 28m-38 1q13 7 25 4m-24 15q13 7 23 4m-19 15q10 5 18 4" />}
 
-      <g className="aquarium-fish-face">
         {variant === 'puffer' && (
           <g className="aquarium-fish-puffer-spines">
-            <path d="m117 61-11-17m31 10-2-21m29 21 8-20m19 30 18-12m-92 72-14 13m43-4 2 20m31-23 13 17" />
+            <path d="M107 74l-15-16m31-8-6-23m34 18 2-25m31 30 12-22m25 42 20-12m-128 77-14 18m48-11-2 25m39-29 13 23m26-47 19 12" />
           </g>
         )}
-        {variant === 'clownfish-black' && <ellipse className="aquarium-fish-black-rim" cx="216" cy="96" rx="13" ry="20" />}
-        <ellipse className="aquarium-fish-eye-socket" cx={eyeX} cy={eyeY} rx={eyeRadius + 3} ry={eyeRadius + 3} />
-        <circle className="aquarium-fish-eye" cx={eyeX + 1} cy={eyeY} r={eyeRadius} />
-        <circle className="aquarium-fish-eye-glint" cx={eyeX + 3} cy={eyeY - 2} r={Math.max(1.4, eyeRadius * 0.31)} />
-        {variant !== 'seahorse' && <path className="aquarium-fish-gill" d="M194 83q-12 17 0 34" />}
-        {variant === 'arowana' && <path className="aquarium-fish-whisker" d="m249 95 13-7m-13 13 13 5" />}
-        <path
-          className={`aquarium-fish-mouth${biting ? ' aquarium-fish-mouth-biting' : ''}`}
-          d={variant === 'seahorse'
-            ? biting ? 'M176 47q7 8 13 0' : 'M176 46q7 4 13 0'
-            : biting ? 'M249 102q8 10 15 0' : 'M248 100q8 5 15 0'}
-        />
+        {variant === 'lionfish' && (
+          <g className="aquarium-fish-lion-rays" transform={finTransform}>
+            <path d="M108 84 76 44m46 35-18-55m38 55-3-62m28 62 13-55m14 65 35-34M111 112 77 151m49-35-20 52m41-47v61m27-64 16 50m9-61 33 32" />
+          </g>
+        )}
+
+        <path className="aquarium-fish-body" d={anatomy.body} fill={`url(#${id}-body)`} />
+        <g clipPath={`url(#${id}-body-clip)`}>
+          <path className="aquarium-fish-body-shine" d={anatomy.body} fill={`url(#${id}-shine)`} />
+          <path className="aquarium-fish-inner-rim" d={anatomy.rim} />
+          {renderMarkings(variant, stage, id)}
+        </g>
+        <path className="aquarium-fish-body-outline" d={anatomy.body} />
+
+        {anatomy.pectoral && <path className="aquarium-fish-pectoral-fin" d={anatomy.pectoral} fill={`url(#${id}-fin)`} />}
+        {variant === 'whale' && <path className="aquarium-fish-orca-fluke-notch" d="M30 79Q47 96 66 91M30 123Q47 105 66 110" />}
+        {variant === 'shark' && <path className="aquarium-fish-shark-teeth" d="m277 99 5 6 5-6 5 6 5-6" />}
+        {variant === 'arowana' && <path className="aquarium-fish-barbels" d="m276 98 17-8m-17 11 18 4" />}
+        {variant === 'koi' && <path className="aquarium-fish-barbels" d="m268 98 9-5m-9 8 10 2" />}
+        {variant === 'seahorse' && <path className="aquarium-fish-seahorse-crown" d="m174 45-5-13 11 8 5-15 5 15 13-7-7 14" />}
+        {variant === 'seahorse' && <path className="aquarium-fish-seahorse-tail-rings" d="M161 130q12 8 23 5m-28 9q13 8 25 4" />}
+
+        {anatomy.gills && <path className="aquarium-fish-gills" d={anatomy.gills} />}
+        {variant === 'arowana' && <path className="aquarium-fish-whiskers" d="m278 99 16-5m-16 8 16 5" />}
+        {variant === 'whale' && <ellipse className="aquarium-fish-eye-socket aquarium-fish-eye-patch" cx={anatomy.eye[0]} cy={anatomy.eye[1]} rx="12" ry="7" />}
+        <ellipse className="aquarium-fish-eye-socket" cx={anatomy.eye[0]} cy={anatomy.eye[1]} rx={shape.eye + 3} ry={shape.eye + 3} />
+        <circle className="aquarium-fish-eye" cx={anatomy.eye[0] + 1} cy={anatomy.eye[1]} r={shape.eye} />
+        <circle className="aquarium-fish-eye-glint" cx={anatomy.eye[0] + 3} cy={anatomy.eye[1] - 2} r={Math.max(1.5, shape.eye * 0.3)} />
+        <path className={`aquarium-fish-mouth${biting ? ' aquarium-fish-mouth-biting' : ''}`} d={mouth} />
+        {variant === 'tang' && <path className="aquarium-fish-tang-scalpel" d="M75 96 58 88m17 16-17 8" />}
       </g>
     </svg>
   )

@@ -11,14 +11,18 @@ const DAILY_FOOD = 3
 const MAX_ROLLS = 6
 const FEED_DROP_DURATION_MS = 1320
 const MAX_FRAME_DELTA_SECONDS = 0.05
-const MAX_SWIM_SPEED = 7.2
-const SWIM_RESPONSE = 1.25
-const FACE_TURN_DEADZONE = 1.1
+const POINTER_MAX_SWIM_SPEED = 13
+const CRUISE_MAX_SWIM_SPEED = 5.2
+const FEED_MAX_SWIM_SPEED = 14
+const SWIM_RESPONSE = 2
+const STEERING_GAIN = 1.35
+const FACE_TURN_DEADZONE = 0.8
+const FACE_TURN_HYSTERESIS = 1.4
 const STAGES = [
-  { id: 'baby', name: 'Cá con', threshold: 0, next: 10, scale: 0.82 },
-  { id: 'juvenile', name: 'Cá nhỏ/vừa', threshold: 10, next: 25, scale: 0.94 },
-  { id: 'adult', name: 'Cá trưởng thành', threshold: 25, next: 40, scale: 1.06 },
-  { id: 'giant', name: 'Cá khổng lồ', threshold: 40, next: 55, scale: 1.18 },
+  { id: 'baby', name: 'Cá con', threshold: 0, next: 30, scale: 0.5 },
+  { id: 'juvenile', name: 'Cá nhỏ/vừa', threshold: 30, next: 75, scale: 0.72 },
+  { id: 'adult', name: 'Cá trưởng thành', threshold: 75, next: 140, scale: 0.96 },
+  { id: 'giant', name: 'Cá khổng lồ', threshold: 140, next: 180, scale: 1.24 },
 ]
 const SPECIES = [
   { id: 'koi', name: 'Cá Koi', rarity: 'Thường', weight: 16, variant: 'koi', palette: { body: '#f07845', accent: '#fff4dc', fin: '#d7513e', marking: '#fff4dc' } },
@@ -99,6 +103,19 @@ function getStage(xp) {
     progress: Math.min(100, Math.round((stageXp / stageRange) * 100)),
     maxGrowth: stageIndex === STAGES.length - 1 && value >= stage.next,
   }
+}
+
+function getFishTankBounds(tank, anchor, scale) {
+  const tankWidth = tank?.clientWidth || 1
+  const tankHeight = tank?.clientHeight || 1
+  const art = anchor?.querySelector('.aquarium-fish-art')
+  const label = anchor?.querySelector('.aquarium-fish-label')
+  const fishWidth = Math.max((art?.offsetWidth ?? 0) * scale, label?.offsetWidth ?? 0)
+  const fishHeight = (art?.offsetHeight ?? 0) * scale + (label?.offsetHeight ?? 0)
+  const minX = Math.max(10, Math.min(45, (fishWidth / 2 / tankWidth) * 100 + 2))
+  const minY = Math.max(19, Math.min(43, (fishHeight / 2 / tankHeight) * 100 + 2))
+
+  return { minX, maxX: 100 - minX, minY, maxY: Math.min(76, 100 - minY) }
 }
 
 function normalizeSavedAquarium(value) {
@@ -349,8 +366,9 @@ export default function AquariumPage() {
       const fishPosition = fishPositionRef.current
       const feed = feedAnimationRef.current
       const chasing = feed?.phase === 'chase' || feed?.phase === 'bite'
+      const feedDirection = feed?.targetX >= fishPosition.x ? 1 : -1
       const feedTarget = chasing
-        ? { x: feed.targetX - 12, y: feed.targetY }
+        ? { x: feed.targetX - feedDirection * 8, y: feed.targetY }
         : null
       const pointerTarget = pointerFollowActive ? pointerTargetRef.current : null
       const cruiseTarget = {
@@ -359,18 +377,22 @@ export default function AquariumPage() {
       }
       const tank = tankRef.current
       const anchor = fishAnchorRef.current
-      const minX = Math.max(10, ((anchor?.offsetWidth ?? 0) / 2 / (tank?.clientWidth || 1)) * 100 + 2)
-      const minY = Math.max(21, ((anchor?.offsetHeight ?? 0) / 2 / (tank?.clientHeight || 1)) * 100 + 2)
-      const maxX = 100 - minX
-      const maxY = Math.min(73, 100 - minY)
+      const currentStage = getStage(aquariumRef.current?.fish?.xp ?? 0)
+      const { minX, maxX, minY, maxY } = getFishTankBounds(tank, anchor, currentStage.scale)
       const preferredTarget = feedTarget || pointerTarget || (prefersReducedMotion ? fishPosition : cruiseTarget)
       const target = {
         x: Math.max(minX, Math.min(maxX, preferredTarget.x)),
         y: Math.max(minY, Math.min(maxY, preferredTarget.y)),
       }
-      const maxSpeed = feedTarget ? MAX_SWIM_SPEED * 1.15 : pointerTarget ? MAX_SWIM_SPEED : MAX_SWIM_SPEED * 0.52
-      const desiredVx = Math.max(-maxSpeed, Math.min(maxSpeed, (target.x - fishPosition.x) * 0.62))
-      const desiredVy = Math.max(-maxSpeed * 0.72, Math.min(maxSpeed * 0.72, (target.y - fishPosition.y) * 0.58))
+      const maxSpeed = feedTarget
+        ? FEED_MAX_SWIM_SPEED
+        : pointerTarget ? POINTER_MAX_SWIM_SPEED : CRUISE_MAX_SWIM_SPEED
+      const distanceX = target.x - fishPosition.x
+      const distanceY = target.y - fishPosition.y
+      const distance = Math.hypot(distanceX, distanceY)
+      const desiredSpeed = Math.min(maxSpeed, distance * STEERING_GAIN)
+      const desiredVx = distance > 0 ? (distanceX / distance) * desiredSpeed : 0
+      const desiredVy = distance > 0 ? (distanceY / distance) * desiredSpeed : 0
       const response = 1 - Math.exp(-SWIM_RESPONSE * deltaTime)
 
       if (prefersReducedMotion && feed?.phase === 'chase') {
@@ -394,18 +416,27 @@ export default function AquariumPage() {
         fishPosition.vy *= -0.28
       }
 
-      if (fishPosition.vx < -FACE_TURN_DEADZONE) fishPosition.facing = -1
-      else if (fishPosition.vx > FACE_TURN_DEADZONE) fishPosition.facing = 1
-      fishPosition.tilt = Math.max(-8, Math.min(8, fishPosition.vy * 0.75))
-      const speed = Math.min(1, Math.hypot(fishPosition.vx, fishPosition.vy) / MAX_SWIM_SPEED)
+      if (fishPosition.facing === 1 && fishPosition.vx < -FACE_TURN_DEADZONE) {
+        fishPosition.facing = -1
+      } else if (
+        fishPosition.facing === -1
+        && fishPosition.vx > FACE_TURN_DEADZONE + FACE_TURN_HYSTERESIS
+      ) {
+        fishPosition.facing = 1
+      }
+      if (chasing && Math.abs(feed.targetX - fishPosition.x) > 2) {
+        fishPosition.facing = feed.targetX > fishPosition.x ? 1 : -1
+      }
+      fishPosition.tilt = Math.max(-10, Math.min(10, fishPosition.vy * 0.7))
+      const speed = Math.min(1, Math.hypot(fishPosition.vx, fishPosition.vy) / FEED_MAX_SWIM_SPEED)
       if (anchor) {
         anchor.style.left = `${fishPosition.x}%`
         anchor.style.top = `${fishPosition.y}%`
         anchor.style.setProperty('--fish-facing', fishPosition.facing)
         anchor.style.setProperty('--fish-tilt', `${fishPosition.tilt}deg`)
         anchor.style.setProperty('--swim-speed', speed.toFixed(2))
-        anchor.style.setProperty('--tail-angle', `${(1.5 + speed * 6).toFixed(1)}deg`)
-        anchor.style.setProperty('--tail-duration', `${(3.8 - speed * 1.7).toFixed(2)}s`)
+        anchor.style.setProperty('--tail-angle', `${(1.5 + speed * 7.5).toFixed(1)}deg`)
+        anchor.style.setProperty('--tail-duration', `${(3.6 - speed * 1.9).toFixed(2)}s`)
         anchor.style.setProperty('--fin-duration', `${(3.4 - speed * 1.5).toFixed(2)}s`)
       }
 
@@ -413,8 +444,8 @@ export default function AquariumPage() {
         feed?.phase === 'chase'
         && feedArrivalRef.current !== feed.id
         && (prefersReducedMotion
-          || (Math.hypot(target.x - fishPosition.x, target.y - fishPosition.y) < 2.4
-            && Math.hypot(fishPosition.vx, fishPosition.vy) < 2.5))
+          || (Math.hypot(target.x - fishPosition.x, target.y - fishPosition.y) < 3
+            && Math.hypot(fishPosition.vx, fishPosition.vy) < 3.5))
       ) {
         feedArrivalRef.current = feed.id
         setFeedAnimation((current) => current?.id === feed.id && current.phase === 'chase'
@@ -676,16 +707,13 @@ export default function AquariumPage() {
 
   const handleTankPointerMove = (event) => {
     if (!pointerFollowActive || feedLock.current || event.pointerType === 'touch') return
-    const bounds = tankRef.current?.getBoundingClientRect()
+    const tank = tankRef.current
+    const bounds = tank?.getBoundingClientRect()
     if (!bounds) return
-    const tankWidth = tankRef.current?.clientWidth || bounds.width
-    const tankHeight = tankRef.current?.clientHeight || bounds.height
-    const fishWidth = fishAnchorRef.current?.offsetWidth || 0
-    const fishHeight = fishAnchorRef.current?.offsetHeight || 0
-    const minX = Math.max(10, (fishWidth / 2 / tankWidth) * 100 + 2)
-    const minY = Math.max(21, (fishHeight / 2 / tankHeight) * 100 + 2)
-    const x = Math.max(minX, Math.min(100 - minX, ((event.clientX - bounds.left) / bounds.width) * 100))
-    const y = Math.max(minY, Math.min(Math.min(73, 100 - minY), ((event.clientY - bounds.top) / bounds.height) * 100))
+    const currentStage = getStage(aquariumRef.current?.fish?.xp ?? 0)
+    const { minX, maxX, minY, maxY } = getFishTankBounds(tank, fishAnchorRef.current, currentStage.scale)
+    const x = Math.max(minX, Math.min(maxX, ((event.clientX - bounds.left) / bounds.width) * 100))
+    const y = Math.max(minY, Math.min(maxY, ((event.clientY - bounds.top) / bounds.height) * 100))
     pointerTargetRef.current = { x, y }
     window.clearTimeout(pointerIdleTimer.current)
     pointerIdleTimer.current = window.setTimeout(() => {
