@@ -7,6 +7,7 @@ import { DONE_STATUS, getStatusMeta } from '../data/taskMeta'
 import { getProjectStatusMeta, isClosedStatus } from '../data/projectMeta'
 import { useTasks } from '../utils/tasksContext'
 import { useProjects } from '../utils/projectsContext'
+import useUserProfiles from '../utils/useUserProfiles'
 import {
   daysUntilDeadline as taskDaysUntil,
   formatDeadline,
@@ -26,6 +27,34 @@ import '../styles/dashboard.css'
 const NOTABLE_TASK_LIMIT = 6
 const UPCOMING_PROJECT_LIMIT = 5
 const DUE_SOON_DAYS = 7
+const RECENT_ACTIVITY_LIMIT = 5
+
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function selectRecentActivity(tasks, projects) {
+  return [
+    ...tasks.map((task) => ({
+      id: `task-${task.id}`,
+      kind: 'task',
+      title: task.title,
+      createdAt: task.createdAt,
+    })),
+    ...projects.map((project) => ({
+      id: `project-${project.id}`,
+      kind: 'project',
+      title: project.name,
+      createdAt: project.createdAt,
+    })),
+  ]
+    .filter((item) => item.createdAt)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, RECENT_ACTIVITY_LIMIT)
+}
 
 /** Mô tả deadline ngắn gọn cho danh sách dashboard. */
 function taskDeadlineLabel(task) {
@@ -75,60 +104,70 @@ function selectUpcomingProjects(projects) {
 }
 
 export default function DashboardPage() {
-  const { tasks, loading: tasksLoading, overdueCount } = useTasks()
+  const { tasks, loading: tasksLoading } = useTasks()
   const { projects, loading: projectsLoading } = useProjects()
+  const { profiles, loading: profilesLoading } = useUserProfiles()
 
   const loading = tasksLoading || projectsLoading
+  const todayKey = localDateKey()
 
   const stats = useMemo(() => {
-    const openTasks = tasks.filter((task) => task.status !== DONE_STATUS)
-    const inProgressCount = tasks.filter((task) => task.status === 'in-progress').length
     const activeProjects = projects.filter((project) => project.status === 'active')
     const upcomingProjects = selectUpcomingProjects(projects)
+    const tasksToday = tasks.filter(
+      (task) =>
+        task.status !== DONE_STATUS &&
+        String(task.deadline ?? '').slice(0, 10) === todayKey,
+    )
+    const onlineProfiles = profiles.filter(
+      (profile) =>
+        profile.online === true ||
+        profile.isOnline === true ||
+        profile.presence === 'online' ||
+        profile.status === 'online',
+    )
 
     return [
       {
-        label: 'Tổng công việc',
-        value: String(tasks.length),
-        hint:
-          openTasks.length === tasks.length
-            ? 'Tất cả việc chưa hoàn thành'
-            : `${openTasks.length} việc chưa hoàn thành`,
-      },
-      {
-        label: 'Công việc đang thực hiện',
-        value: String(inProgressCount),
-        hint:
-          inProgressCount > 0
-            ? `${tasks.filter((t) => t.status === 'blocked').length} việc đang chờ xử lý`
-            : 'Chưa có việc đang làm',
-      },
-      {
-        label: 'Công việc quá hạn',
-        value: String(overdueCount),
-        hint: overdueCount > 0 ? 'Cần ưu tiên xử lý' : 'Không có việc quá hạn',
-        alert: overdueCount > 0,
-      },
-      {
-        label: 'Dự án đang hoạt động',
+        label: 'Dự án đang chạy',
         value: String(activeProjects.length),
         hint:
           upcomingProjects.length > 0
             ? `${upcomingProjects.length} dự án sắp tới mốc bàn giao`
             : 'Không có mốc bàn giao sắp tới',
+        tone: 'sky',
+      },
+      {
+        label: 'Công việc hôm nay',
+        value: String(tasksToday.length),
+        hint: tasksToday.length > 0 ? 'Việc chưa hoàn thành cần xử lý hôm nay' : 'Không có việc đến hạn hôm nay',
+        tone: 'indigo',
+      },
+      {
+        label: 'Nhân viên online',
+        value: profilesLoading ? '…' : String(onlineProfiles.length),
+        hint:
+          onlineProfiles.length > 0
+            ? 'Đang có trạng thái hiện diện online'
+            : 'Chưa có dữ liệu hiện diện',
+        tone: 'emerald',
       },
     ]
-  }, [tasks, projects, overdueCount])
+  }, [tasks, projects, profiles, profilesLoading, todayKey])
 
   const notableTasks = useMemo(() => selectNotableTasks(tasks), [tasks])
   const upcomingProjects = useMemo(() => selectUpcomingProjects(projects), [projects])
+  const recentActivity = useMemo(
+    () => selectRecentActivity(tasks, projects),
+    [tasks, projects],
+  )
 
   return (
     <>
       <PageHeader
         icon="dashboard"
-        title="Dashboard"
-        description="Trang tổng quan toàn bộ hoạt động của doanh nghiệp."
+        title="Tổng quan"
+        description="Chào mừng bạn trở lại — đây là bức tranh hoạt động của doanh nghiệp."
         actions={
           <>
             <Link to="/cong-viec" className="btn btn-secondary">
@@ -148,10 +187,11 @@ export default function DashboardPage() {
           {stats.map((stat) => (
             <article
               key={stat.label}
-              className={cx('stat-card', stat.alert && 'stat-card-alert')}
+              className={`stat-card stat-card-${stat.tone}`}
             >
+              <span className="stat-accent" aria-hidden="true" />
               <p className="stat-label">{stat.label}</p>
-              <p className={cx('stat-value', stat.alert && 'stat-value-alert')}>{stat.value}</p>
+              <p className="stat-value">{stat.value}</p>
               <p className="stat-hint">{stat.hint}</p>
             </article>
           ))}
@@ -285,6 +325,55 @@ export default function DashboardPage() {
                     </li>
                   )
                 })}
+              </ul>
+            )}
+          </Card>
+
+          <Card
+            title="Hoạt động gần đây"
+            action={
+              <Link to="/cong-viec" className="dashboard-card-link">
+                Xem công việc
+              </Link>
+            }
+          >
+            {loading ? (
+              <p className="dashboard-empty muted">Đang tải hoạt động…</p>
+            ) : recentActivity.length === 0 ? (
+              <div className="dashboard-empty">
+                <span className="dashboard-empty-icon" aria-hidden="true">
+                  <Icon name="clock" size={22} />
+                </span>
+                <p className="dashboard-empty-title">Chưa có hoạt động gần đây</p>
+                <p className="dashboard-empty-text muted">
+                  Công việc và dự án mới tạo sẽ hiển thị tại đây.
+                </p>
+              </div>
+            ) : (
+              <ul className="dashboard-list dashboard-activity-list">
+                {recentActivity.map((activity) => (
+                  <li key={activity.id}>
+                    <Link
+                      to={activity.kind === 'task' ? '/cong-viec' : '/du-an'}
+                      className="dashboard-list-item dashboard-activity-item"
+                    >
+                      <span className="dashboard-activity-icon" aria-hidden="true">
+                        <Icon name={activity.kind === 'task' ? 'tasks' : 'projects'} size={17} />
+                      </span>
+                      <span className="dashboard-list-main">
+                        <span className="dashboard-list-title">{activity.title}</span>
+                        <span className="dashboard-list-meta">
+                          <span className="dashboard-activity-kind">
+                            {activity.kind === 'task' ? 'Công việc mới' : 'Dự án mới'}
+                          </span>
+                          <span className="dashboard-activity-date">
+                            {new Date(activity.createdAt).toLocaleDateString('vi-VN')}
+                          </span>
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
             )}
           </Card>

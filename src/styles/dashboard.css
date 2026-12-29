@@ -10,20 +10,44 @@
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
 .stat-card {
+  position: relative;
+  overflow: hidden;
   padding: 17px 19px 19px;
-  border: 1px solid var(--border);
+  border: 1px solid;
   border-radius: var(--radius-lg);
-  background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.stat-card-alert {
-  border-inline-start: 3px solid var(--danger);
+.stat-card-sky {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+  --stat-accent: #0284c7;
+}
+
+.stat-card-indigo {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  --stat-accent: #4f46e5;
+}
+
+.stat-card-emerald {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  --stat-accent: #059669;
+}
+
+.stat-accent {
+  position: absolute;
+  inset-block: 18px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: var(--stat-accent);
 }
 
 .stat-label {
@@ -36,12 +60,9 @@
   margin-top: 6px;
   font-size: 27px;
   font-weight: 680;
+  color: var(--stat-accent);
   letter-spacing: -0.02em;
   line-height: 1.1;
-}
-
-.stat-value-alert {
-  color: var(--danger);
 }
 
 .stat-hint {
@@ -73,6 +94,15 @@
   color: var(--primary-hover);
 }
 
+.dashboard-page .card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+
+.dashboard-page .card-header {
+  border-bottom-color: #e2e8f0;
+}
+
 /* ============================================================
    Danh sách việc / dự án
    ============================================================ */
@@ -91,7 +121,7 @@
   padding: 11px 13px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: #ffffff;
   color: inherit;
   text-decoration: none;
   transition:
@@ -104,6 +134,34 @@
   border-color: var(--primary);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+}
+
+.dashboard-activity-item {
+  align-items: center;
+  padding-block: 13px;
+}
+
+.dashboard-activity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.dashboard-activity-kind,
+.dashboard-activity-date {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dashboard-activity-date {
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--border);
 }
 
 .dashboard-list-main {
@@ -204,9 +262,60 @@
    ============================================================ */
 
 @media (max-width: 767.98px) {
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+
   .dashboard-list-item {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  @media (min-width: 768px) and (max-width: 899.98px) {
+    .stat-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .stat-card-emerald {
+      grid-column: 1 / -1;
+    }
+  }
+
+  [data-theme="dark"] .stat-card-sky {
+    background: #102a3a;
+    border-color: #285b75;
+    --stat-accent: #38bdf8;
+  }
+
+  [data-theme="dark"] .stat-card-indigo {
+    background: #1b2140;
+    border-color: #39427a;
+    --stat-accent: #818cf8;
+  }
+
+  [data-theme="dark"] .stat-card-emerald {
+    background: #102d26;
+    border-color: #245b4d;
+    --stat-accent: #34d399;
+  }
+
+  [data-theme="dark"] .dashboard-page .card {
+    background: #111b2e;
+    border-color: #223049;
+  }
+
+  [data-theme="dark"] .dashboard-page .card-header {
+    border-bottom-color: #223049;
+  }
+
+  [data-theme="dark"] .dashboard-list-item {
+    background: #17233a;
+    border-color: #223049;
+  }
+
+  [data-theme="dark"] .dashboard-list-item:hover {
+    background: #1c2942;
+    border-color: #31415e;
   }
 
   .dashboard-list-side {
