@@ -193,9 +193,42 @@ const TAIL_PIVOT_X = {
   arowana: 53,
 }
 
+const PALETTE_OVERRIDES = {
+  koi: { body: '#f1e5d3', accent: '#fff8ec', fin: '#b96d4d', marking: '#ce4e32' },
+  puffer: { body: '#b6aa83', accent: '#e2d8b6', fin: '#8c8163', marking: '#514b3b' },
+  tang: { body: '#9cbac5', accent: '#ecf4f1', fin: '#b7a354', marking: '#394b55' },
+  angelfish: { body: '#bdc9cc', accent: '#f1f5f3', fin: '#7c898e', marking: '#35434b' },
+  'clownfish-black': { body: '#202934', accent: '#68717b', fin: '#c97837', marking: '#f8fafc' },
+}
+
 function speciesAnatomy(variant) {
   if (variant.startsWith('clownfish')) return CLOWNFISH
   return ANATOMY[variant] ?? ANATOMY.koi
+}
+
+function renderFinRays(variant) {
+  if (variant === 'angelfish') {
+    return <path d="M139 76 157 39m-7 35 25-41m-12 38 27-39m-20 44 24-31M137 125l20 35m-5-38 27 44m-13-47 29 48m-15-50 31 47" />
+  }
+  if (variant === 'betta') {
+    return <path d="M121 77 139 54m-9 28 28-30m-14 28 31-25M126 120l19 31m-7-35 28 37m-14-39 33 33" />
+  }
+  if (variant === 'guppy') {
+    return <path d="M138 82 153 62m-4 20 24-16m-15 49 17 19m-8-23 23 13" />
+  }
+  if (variant === 'seahorse') {
+    return <path d="M169 76l-8-7m11 14-12-5m12 14-13-2m14 14-12 2m15 12-10 5" />
+  }
+  return null
+}
+
+function renderTailRays(variant) {
+  if (variant === 'betta' || variant === 'guppy') {
+    return <path d="M76 100Q47 79 23 48M76 100Q48 88 21 75M76 100Q45 100 19 101M76 100Q48 112 21 127M76 100Q49 122 23 151" />
+  }
+  if (variant === 'tang') return <path d="M74 100 33 76m41 24-42 24m42-24-36-9m36 9-36 9" />
+  if (variant === 'koi') return <path d="M74 96 37 62m38 36-34-10m34 14-34 28m34-26-37 32" />
+  return null
 }
 
 function renderMarkings(variant, stage, id) {
@@ -205,6 +238,9 @@ function renderMarkings(variant, stage, id) {
       : ['M111 61Q128 100 111 139', 'M166 58Q182 100 166 142', 'M218 73Q231 100 218 127']
     return (
       <g className="aquarium-fish-clown-bars">
+        {variant === 'clownfish-black' && (
+          <path className="aquarium-fish-clown-head" d="M222 67Q249 72 270 91L276 100Q266 108 251 113L222 123Q236 99 222 67Z" />
+        )}
         {bars.map((path) => <path key={`${id}-dark-${path}`} className="aquarium-fish-clown-bar-edge" d={path} />)}
         {bars.map((path) => <path key={`${id}-light-${path}`} className="aquarium-fish-clown-bar" d={path} />)}
       </g>
@@ -222,11 +258,22 @@ function renderMarkings(variant, stage, id) {
   }
 
   if (variant === 'koi') {
+    const columnCount = stage.id === 'giant' ? 9 : stage.id === 'baby' ? 4 : 7
+    const rowCount = stage.id === 'baby' ? 2 : stage.id === 'giant' ? 5 : 4
     return (
       <g className="aquarium-fish-koi-marks">
-        <path d="M103 71Q122 66 137 75Q145 84 133 90Q115 94 103 86Z" />
-        <path d="M153 111Q172 103 190 112Q198 119 184 126Q164 130 153 122Z" />
-        <path d="M211 78Q226 76 238 85L232 96Q218 99 209 90Z" />
+        <path className="aquarium-fish-koi-red" d="M91 72Q113 63 135 76Q144 84 131 93Q107 96 92 84Z" />
+        <path className="aquarium-fish-koi-black" d="M150 105Q171 99 191 111Q198 119 184 128Q162 131 150 121Z" />
+        <path className="aquarium-fish-koi-red" d="M211 75Q230 71 244 84L237 98Q218 100 207 88Z" />
+        <g className="aquarium-fish-koi-scales">
+          {Array.from({ length: columnCount * rowCount }, (_, index) => {
+            const column = index % columnCount
+            const row = Math.floor(index / columnCount)
+            const x = 87 + column * (148 / Math.max(1, columnCount - 1))
+            const y = 82 + row * (38 / Math.max(1, rowCount - 1)) + (column % 2) * 3
+            return <path key={`${id}-koi-scale-${index}`} d={`M${x} ${y}q7-7 14 0`} />
+          })}
+        </g>
       </g>
     )
   }
@@ -241,20 +288,37 @@ function renderMarkings(variant, stage, id) {
   }
 
   if (variant === 'angelfish') {
-    return <g className="aquarium-fish-angel-marks"><path d="M143 70Q162 100 143 130M178 57Q193 100 178 143M207 68Q221 100 207 132" /></g>
+    const bars = stage.id === 'baby'
+      ? ['M160 59Q176 100 160 141']
+      : stage.id === 'juvenile'
+        ? ['M146 69Q162 100 146 131', 'M184 57Q198 100 184 143']
+        : ['M132 76Q148 100 132 124', 'M160 60Q176 100 160 140', 'M188 58Q202 100 188 142', 'M215 70Q225 100 215 130']
+    return <g className="aquarium-fish-angel-marks">{bars.map((path) => <path key={`${id}-${path}`} d={path} />)}</g>
   }
 
   if (variant === 'puffer') {
+    const spots = stage.id === 'baby'
+      ? [[137, 75], [171, 66], [194, 83]]
+      : stage.id === 'juvenile'
+        ? [[132, 72], [160, 65], [190, 75], [209, 99], [151, 119]]
+        : [[132, 72], [160, 64], [190, 74], [213, 91], [210, 113], [182, 132], [148, 121], [119, 101]]
     return (
       <g className="aquarium-fish-puffer-marks">
-        <circle cx="137" cy="75" r="4" /><circle cx="171" cy="66" r="3" /><circle cx="194" cy="83" r="4" />
-        {stage.id !== 'baby' && <><circle cx="146" cy="116" r="3.5" /><circle cx="184" cy="128" r="4" /><circle cx="214" cy="108" r="3" /></>}
+        {spots.map(([x, y], index) => <circle key={`${id}-spot-${index}`} cx={x} cy={y} r={index % 2 ? 2.7 : 3.5} />)}
       </g>
     )
   }
 
   if (variant === 'tang') {
-    return <g className="aquarium-fish-tang-marks"><path d="M116 70Q142 100 116 130" /><path d="M132 69Q157 100 132 134" /></g>
+    const count = stage.id === 'baby' ? 1 : stage.id === 'giant' ? 4 : 2
+    return (
+      <g className="aquarium-fish-tang-marks">
+        {Array.from({ length: count }, (_, index) => {
+          const x = 116 + index * 13
+          return <path key={`${id}-tang-line-${index}`} d={`M${x} 70Q${x + 24} 100 ${x} 130`} />
+        })}
+      </g>
+    )
   }
 
   if (variant === 'betta') {
@@ -262,24 +326,48 @@ function renderMarkings(variant, stage, id) {
   }
 
   if (variant === 'lionfish') {
-    return <g className="aquarium-fish-lion-marks"><path d="M99 78Q112 100 99 122M126 72Q141 100 126 127M153 75Q168 100 153 124M180 81Q192 100 180 117" /></g>
+    const count = stage.id === 'baby' ? 2 : stage.id === 'juvenile' ? 3 : 4
+    return (
+      <g className="aquarium-fish-lion-marks">
+        {Array.from({ length: count }, (_, index) => {
+          const x = 99 + index * 27
+          return <path key={`${id}-lion-stripe-${index}`} d={`M${x} 78Q${x + 13} 100 ${x} 122`} />
+        })}
+      </g>
+    )
   }
 
   if (variant === 'seahorse') {
-    return <g className="aquarium-fish-seahorse-marks"><path d="M169 66q9 3 16 0m-15 12q9 4 17 1m-19 13q9 4 18 1m-19 14q8 4 16 2m-20 13q8 4 14 2" /></g>
+    const plates = stage.id === 'baby' ? 3 : stage.id === 'juvenile' ? 5 : stage.id === 'giant' ? 8 : 6
+    return (
+      <g className="aquarium-fish-seahorse-marks">
+        {Array.from({ length: plates }, (_, index) => (
+          <path key={`${id}-plate-${index}`} d={`M${168 - Math.min(index, 3)} ${67 + index * 11}q9 4 18 1`} />
+        ))}
+      </g>
+    )
   }
 
   if (variant === 'shark') {
-    return <g className="aquarium-fish-shark-marks"><path d="M72 101Q125 84 174 91" /><path d="M201 113Q225 121 248 109" /></g>
+    return (
+      <g className="aquarium-fish-shark-marks">
+        <path className="aquarium-fish-shark-belly" d="M55 103Q99 112 145 109Q197 115 249 103Q230 125 190 129Q118 135 75 118Z" />
+        {stage.id !== 'baby' && <path d="M81 91Q130 78 178 88" />}
+      </g>
+    )
   }
 
-  if (variant === 'arowana' && stage.id !== 'baby') {
+  if (variant === 'arowana') {
+    const columnCount = stage.id === 'baby' ? 7 : stage.id === 'giant' ? 14 : 11
+    const rowCount = stage.id === 'baby' ? 1 : stage.id === 'juvenile' ? 2 : stage.id === 'giant' ? 4 : 3
     return (
       <g className="aquarium-fish-arowana-scales">
-        {Array.from({ length: stage.id === 'giant' ? 24 : 16 }, (_, index) => {
-          const x = 81 + (index % 8) * 21
-          const y = index < 8 ? 87 : index < 16 ? 101 : 115
-          return <path key={`${id}-scale-${index}`} d={`M${x} ${y}q8-8 16 0`} />
+        {Array.from({ length: columnCount * rowCount }, (_, index) => {
+          const column = index % columnCount
+          const row = Math.floor(index / columnCount)
+          const x = 68 + column * (172 / Math.max(1, columnCount - 1))
+          const y = 86 + row * (29 / Math.max(1, rowCount - 1)) + (column % 2) * 3
+          return <path key={`${id}-scale-${index}`} d={`M${x} ${y}q6-6 12 0`} />
         })}
       </g>
     )
@@ -295,35 +383,42 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
   const variant = species.variant
   const anatomy = speciesAnatomy(variant)
   const isGiant = stage.id === 'giant'
+  const palette = { ...species.palette, ...PALETTE_OVERRIDES[variant] }
   const mouth = biting ? BITE_MOUTHS[variant] ?? anatomy.mouth : anatomy.mouth
-  const bodyTransform = `translate(160 100) scale(${shape.bodyX} ${shape.bodyY}) translate(-160 -100)`
+  const finRays = renderFinRays(variant)
+  const tailRays = renderTailRays(variant)
+  const bodyCenterX = variant === 'seahorse' ? 195 : 160
+  const bodyTransform = `translate(${bodyCenterX} 100) scale(${shape.bodyX} ${shape.bodyY}) translate(-${bodyCenterX} -100)`
   const finTransform = `translate(160 100) scale(1 ${shape.fin}) translate(-160 -100)`
   const tailPivotX = TAIL_PIVOT_X[variant] ?? 76
   const tailTransform = `translate(${tailPivotX} 100) scale(${shape.tail} 1) translate(-${tailPivotX} -100)`
+  const pufferSpines = stage.id === 'baby'
+    ? 'M107 76l-9-9m31-14-4-12m34 8v-14m27 19 8-13m25 29 13-8'
+    : 'M107 74l-15-16m31-8-6-23m34 18 2-25m31 30 12-22m25 42 20-12m-128 77-14 18m48-11-2 25m39-29 13 23m26-47 19 12'
 
   return (
     <svg
       className={`aquarium-fish-art aquarium-fish-art-${variant} aquarium-fish-stage-${stage.id}${biting ? ' aquarium-fish-biting' : ''}`}
       style={{
         '--fish-scale': stage.scale,
-        '--fish-color': species.palette.body,
-        '--fish-accent': species.palette.accent,
-        '--fish-fin': species.palette.fin,
-        '--fish-marking': species.palette.marking,
+        '--fish-color': palette.body,
+        '--fish-accent': palette.accent,
+        '--fish-fin': palette.fin,
+        '--fish-marking': palette.marking,
       }}
-      viewBox="0 0 320 200"
+      viewBox={variant === 'seahorse' ? '120 10 160 180' : '0 0 320 200'}
       role="img"
       aria-label={`${species.name}, giai đoạn ${stage.name}`}
     >
       <defs>
         <linearGradient id={`${id}-body`} x1="0" y1="0" x2=".85" y2="1">
-          <stop offset="0" stopColor={species.palette.accent} stopOpacity=".9" />
-          <stop offset=".3" stopColor={species.palette.body} />
-          <stop offset="1" stopColor={species.palette.fin} />
+          <stop offset="0" stopColor={palette.accent} stopOpacity=".9" />
+          <stop offset=".3" stopColor={palette.body} />
+          <stop offset="1" stopColor={palette.fin} />
         </linearGradient>
         <linearGradient id={`${id}-fin`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={species.palette.accent} stopOpacity=".88" />
-          <stop offset="1" stopColor={species.palette.fin} />
+          <stop offset="0" stopColor={palette.accent} stopOpacity=".88" />
+          <stop offset="1" stopColor={palette.fin} />
         </linearGradient>
         <radialGradient id={`${id}-shine`} cx=".27" cy=".2" r=".85">
           <stop offset="0" stopColor="#fff" stopOpacity=".48" />
@@ -340,21 +435,33 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
         <g className="aquarium-fish-rear-fins" transform={finTransform}>
           {anatomy.tail && (
             <g transform={tailTransform}>
-              <path
-                className="aquarium-fish-tail"
-                d={anatomy.tail}
-                fill={variant === 'tang' ? species.palette.marking : `url(#${id}-fin)`}
-              />
+              <g className="aquarium-fish-tail-motion">
+                <path
+                  className="aquarium-fish-tail"
+                  d={anatomy.tail}
+                  fill={variant === 'tang' ? '#4d8fc1' : `url(#${id}-fin)`}
+                />
+                {tailRays && (
+                  <g className={`aquarium-fish-tail-rays aquarium-fish-tail-rays-${variant}`}>
+                    {tailRays}
+                  </g>
+                )}
+              </g>
             </g>
           )}
           <path className="aquarium-fish-dorsal-fill" d={anatomy.dorsal} fill={`url(#${id}-fin)`} />
           {anatomy.anal && <path className="aquarium-fish-anal-fin" d={anatomy.anal} fill={`url(#${id}-fin)`} />}
           {anatomy.pelvic && <path className="aquarium-fish-pelvic-fin" d={anatomy.pelvic} fill={`url(#${id}-fin)`} />}
         </g>
+        {finRays && (
+          <g className={`aquarium-fish-fin-rays aquarium-fish-fin-rays-${variant}`} transform={finTransform}>
+            {finRays}
+          </g>
+        )}
 
         {variant === 'puffer' && (
-          <g className="aquarium-fish-puffer-spines">
-            <path d="M107 74l-15-16m31-8-6-23m34 18 2-25m31 30 12-22m25 42 20-12m-128 77-14 18m48-11-2 25m39-29 13 23m26-47 19 12" />
+          <g className="aquarium-fish-puffer-spines" transform={finTransform}>
+            <path d={pufferSpines} />
           </g>
         )}
         {variant === 'lionfish' && (
