@@ -14,25 +14,52 @@ const WHALE_GROWTH_SHAPE = {
   giant: { ...GROWTH_SHAPE.giant, fin: 1.16, tail: 1.2 },
 }
 
+const SPECIES_GROWTH_SHAPE = {
+  koi: {
+    baby: { bodyX: 0.83, bodyY: 1.12, eye: 8.2, fin: 0.58, tail: 0.62 },
+    juvenile: { bodyX: 0.92, bodyY: 1.08, eye: 6.3, fin: 0.82, tail: 0.86 },
+    adult: { bodyX: 1, bodyY: 1, eye: 5.2, fin: 1, tail: 1 },
+    giant: { bodyX: 1.06, bodyY: 1.02, eye: 5.6, fin: 1.26, tail: 1.3 },
+  },
+  guppy: {
+    baby: { bodyX: 0.82, bodyY: 1.08, eye: 8.2, fin: 0.56, tail: 0.62 },
+    juvenile: { bodyX: 0.92, bodyY: 1.03, eye: 6.3, fin: 0.82, tail: 0.9 },
+    adult: { bodyX: 1, bodyY: 1, eye: 5.2, fin: 1, tail: 1 },
+    giant: { bodyX: 1.04, bodyY: 1, eye: 5.6, fin: 1.3, tail: 1.38 },
+  },
+  tang: {
+    baby: { bodyX: 0.84, bodyY: 1.1, eye: 8.2, fin: 0.58, tail: 0.64 },
+    juvenile: { bodyX: 0.93, bodyY: 1.05, eye: 6.3, fin: 0.82, tail: 0.86 },
+    adult: { bodyX: 1, bodyY: 1, eye: 5.2, fin: 1, tail: 1 },
+    giant: { bodyX: 1.05, bodyY: 1, eye: 5.6, fin: 1.28, tail: 1.3 },
+  },
+  betta: {
+    baby: { bodyX: 0.82, bodyY: 1.08, eye: 8.2, fin: 0.52, tail: 0.58 },
+    juvenile: { bodyX: 0.92, bodyY: 1.04, eye: 6.3, fin: 0.8, tail: 0.86 },
+    adult: { bodyX: 1, bodyY: 1, eye: 5.2, fin: 1.08, tail: 1.12 },
+    giant: { bodyX: 1.03, bodyY: 1, eye: 5.6, fin: 1.38, tail: 1.46 },
+  },
+}
+
 const ANATOMY = {
   koi: {
-    body: 'M55 100C72 77 107 65 148 69C190 64 226 75 254 90Q266 95 275 100Q266 105 254 110C226 125 190 136 148 131C107 135 72 123 55 100Z',
-    tail: 'M76 91Q55 73 28 58Q37 82 46 100Q37 118 28 142Q55 127 76 109Z',
-    dorsal: 'M111 77Q143 57 175 72Q154 80 135 88Z',
-    anal: 'M123 120Q151 144 180 128L151 119Z',
-    pectoral: 'M177 104Q200 107 213 131Q191 125 174 115Z',
-    pelvic: 'M145 122Q156 142 171 137L164 120Z',
+    body: 'M55 100C69 78 99 65 134 67C174 62 211 72 241 87L261 92Q273 96 276 100Q273 104 261 108L241 113C211 128 174 138 134 133C99 135 69 122 55 100Z',
+    tail: 'M76 91Q57 72 27 55Q34 78 46 96Q51 100 46 104Q34 122 27 145Q57 128 76 109Z',
+    dorsal: 'M108 75Q137 53 174 68Q159 76 138 85Z',
+    anal: 'M118 121Q146 147 181 129L151 119Z',
+    pectoral: 'M176 104Q202 107 216 133Q191 126 173 115Z',
+    pelvic: 'M142 123Q154 144 171 137L163 120Z',
     eye: [244, 91],
     gills: 'M211 82Q197 99 211 117',
     mouth: 'M262 101q8 5 15 0',
     rim: 'M91 83Q143 59 205 76',
   },
   guppy: {
-    body: 'M69 100C88 83 120 76 157 81C195 82 229 90 257 97Q265 100 257 103C229 111 195 119 157 119C120 124 88 116 69 100Z',
-    tail: 'M77 100Q55 80 20 63Q29 88 38 100Q29 112 20 137Q56 121 77 100Z',
-    dorsal: 'M136 81Q154 57 181 72L167 85Z',
-    anal: 'M142 118Q164 146 188 124L164 116Z',
-    pectoral: 'M191 103Q207 109 210 125Q195 120 185 112Z',
+    body: 'M69 100C91 84 122 78 157 82C195 83 229 91 257 97Q265 100 257 103C229 110 195 117 157 118C122 122 91 116 69 100Z',
+    tail: 'M78 92C62 82 43 59 20 51Q24 75 41 94Q47 100 41 106C25 122 22 138 20 149Q47 137 63 119L78 108Z',
+    dorsal: 'M132 82Q148 54 181 68Q174 78 164 86Z',
+    anal: 'M137 117Q158 147 190 123L164 115Z',
+    pectoral: 'M190 103Q210 109 214 127Q195 121 184 112Z',
     pelvic: 'M154 117Q162 132 174 126L168 116Z',
     eye: [244, 93],
     gills: 'M211 84Q201 100 211 115',
@@ -67,11 +94,11 @@ const ANATOMY = {
     rim: 'M119 76Q161 48 205 70',
   },
   tang: {
-    body: 'M64 100C79 72 116 60 155 64C188 64 211 77 231 91L253 91Q264 100 253 109L231 109C211 123 188 136 155 136C116 140 79 128 64 100Z',
-    tail: 'M75 100Q53 82 31 72L41 100 31 128Q54 117 75 100Z',
-    dorsal: 'M109 70Q150 54 194 71L177 81Q141 71 109 84Z',
-    anal: 'M113 123Q151 146 192 126L174 117Q143 130 113 116Z',
-    pectoral: 'M180 103Q202 109 210 129Q190 122 176 113Z',
+    body: 'M68 100C81 73 111 59 148 61C180 61 204 73 222 88L252 91Q264 94 267 100Q264 106 252 109L222 112C204 128 180 139 148 139C111 141 81 127 68 100Z',
+    tail: 'M76 100Q55 82 29 70Q37 86 43 98Q47 100 43 102Q37 115 29 131Q55 119 76 100Z',
+    dorsal: 'M103 72Q143 52 190 67L205 78Q166 69 124 83L103 86Z',
+    anal: 'M105 121L123 139Q162 145 201 123L185 116Q145 132 105 116Z',
+    pectoral: 'M178 101Q204 105 216 129Q192 123 174 112Z',
     pelvic: 'M137 125Q149 139 162 133L155 122Z',
     eye: [232, 89],
     gills: 'M203 79Q188 100 203 121',
@@ -79,11 +106,11 @@ const ANATOMY = {
     rim: 'M91 84Q144 61 196 77',
   },
   betta: {
-    body: 'M73 100C94 81 124 73 163 77C201 79 232 90 255 97Q264 100 255 103C232 112 201 122 163 123C124 127 94 118 73 100Z',
-    tail: 'M78 100C60 79 43 58 22 45Q29 76 40 100Q29 124 22 155C45 142 63 121 78 100Z',
-    dorsal: 'M117 78Q139 43 183 53Q169 72 155 84Z',
-    anal: 'M122 119Q151 158 193 148Q174 128 160 116Z',
-    pectoral: 'M185 103Q208 111 211 131Q192 123 178 113Z',
+    body: 'M73 100C94 82 124 74 163 77C201 79 232 90 255 97Q264 100 255 103C232 111 201 121 163 123C124 126 94 118 73 100Z',
+    tail: 'M79 91C61 76 43 52 20 34Q23 61 40 94Q47 100 40 106C24 132 21 151 20 168Q49 146 65 119L79 109Z',
+    dorsal: 'M112 79Q125 51 151 39Q165 36 181 46Q168 63 156 83Z',
+    anal: 'M118 119Q132 148 163 160Q183 161 202 145Q178 130 159 116Z',
+    pectoral: 'M184 103Q211 110 215 132Q193 124 177 113Z',
     pelvic: 'M152 119Q159 142 171 139L165 118Z',
     eye: [243, 91],
     gills: 'M207 82Q194 100 207 118',
@@ -115,7 +142,7 @@ const ANATOMY = {
     rim: 'M165 50Q181 41 199 48',
   },
   whale: {
-    body: 'M54 101Q64 89 82 80C103 69 128 65 151 67C177 65 201 69 224 78C245 79 267 87 286 98Q291 101 285 105C270 111 254 114 239 120C218 129 198 136 174 139C149 142 127 136 106 129Q78 119 61 109Q55 106 54 101Z',
+    body: 'M54 101Q64 89 82 80C103 69 128 65 151 67C177 65 201 69 224 78C246 79 266 86 281 94Q291 98 291 101Q290 104 282 107C267 112 252 115 239 120C218 129 198 136 174 139C149 142 127 136 106 129Q78 119 61 109Q55 106 54 101Z',
     tail: 'M70 94C54 82 35 63 20 57C24 78 32 92 45 100C32 109 24 125 20 143C37 137 55 119 70 106Z',
     dorsal: 'M145 77Q157 67 163 43Q168 25 177 18Q185 17 188 24Q187 45 193 62Q197 72 207 78Q179 72 145 83Z',
     anal: '',
@@ -203,7 +230,7 @@ const TAIL_PIVOT_X = {
 const PALETTE_OVERRIDES = {
   koi: { body: '#f1e5d3', accent: '#fff8ec', fin: '#b96d4d', marking: '#ce4e32' },
   puffer: { body: '#b6aa83', accent: '#e2d8b6', fin: '#8c8163', marking: '#514b3b' },
-  tang: { body: '#9cbac5', accent: '#ecf4f1', fin: '#b7a354', marking: '#394b55' },
+  tang: { body: '#1686c1', accent: '#bdeaff', fin: '#0867a0', marking: '#0b3859' },
   angelfish: { body: '#bdc9cc', accent: '#f1f5f3', fin: '#7c898e', marking: '#35434b' },
   'clownfish-black': { body: '#202934', accent: '#68717b', fin: '#c97837', marking: '#f8fafc' },
 }
@@ -218,10 +245,10 @@ function renderFinRays(variant) {
     return <path d="M143 77L164 54M155 78L178 45M167 78L194 36M179 79L209 32M191 79L222 29M143 124L165 148M155 123L183 160M168 122L200 166M181 121L218 170" />
   }
   if (variant === 'betta') {
-    return <path d="M121 77 139 54m-9 28 28-30m-14 28 31-25M126 120l19 31m-7-35 28 37m-14-39 33 33" />
+    return <path d="M119 78l14-25m-4 29 23-34m-10 33 31-30M124 121l16 27m-5-31 25 37m-13-39 34 36" />
   }
   if (variant === 'guppy') {
-    return <path d="M138 82 153 62m-4 20 24-16m-15 49 17 19m-8-23 23 13" />
+    return <path d="M132 82l12-21m-1 22 22-18m-20 52 15 22m-4-24 23 15" />
   }
   if (variant === 'arowana') {
     return <path d="M86 82L96 72M101 80L114 67M117 79L134 65M135 78L154 66M153 77L174 68M171 80L194 72M91 118L105 129M108 120L124 134M127 122L145 137M147 123L166 136M167 121L188 131M188 118L210 124" />
@@ -233,8 +260,11 @@ function renderFinRays(variant) {
 }
 
 function renderTailRays(variant) {
-  if (variant === 'betta' || variant === 'guppy') {
-    return <path d="M76 100Q47 79 23 48M76 100Q48 88 21 75M76 100Q45 100 19 101M76 100Q48 112 21 127M76 100Q49 122 23 151" />
+  if (variant === 'betta') {
+    return <path d="M78 100Q48 69 20 34M78 100Q49 82 22 58M78 100Q44 94 20 88M78 100Q44 106 20 114M78 100Q48 121 20 145M78 100Q56 132 20 168" />
+  }
+  if (variant === 'guppy') {
+    return <path d="M77 100Q48 78 20 51M77 100Q47 89 22 72M77 100Q44 99 21 98M77 100Q47 111 22 126M77 100Q49 120 20 149" />
   }
   if (variant === 'tang') return <path d="M74 100 33 76m41 24-42 24m42-24-36-9m36 9-36 9" />
   if (variant === 'angelfish') return <path d="M87 100L35 70M87 100L31 87M87 100L31 113M87 100L35 130" />
@@ -412,7 +442,10 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
   const rawId = useId()
   const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '')
   const variant = species.variant
-  const shape = (variant === 'whale' ? WHALE_GROWTH_SHAPE : GROWTH_SHAPE)[stage.id] ?? GROWTH_SHAPE.adult
+  const growthShapes = variant === 'whale'
+    ? WHALE_GROWTH_SHAPE
+    : SPECIES_GROWTH_SHAPE[variant] ?? GROWTH_SHAPE
+  const shape = growthShapes[stage.id] ?? GROWTH_SHAPE.adult
   const anatomy = speciesAnatomy(variant)
   const isGiant = stage.id === 'giant'
   const palette = { ...species.palette, ...PALETTE_OVERRIDES[variant] }
@@ -471,7 +504,7 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
                 <path
                   className="aquarium-fish-tail"
                   d={anatomy.tail}
-                  fill={variant === 'tang' ? '#4d8fc1' : `url(#${id}-fin)`}
+                  fill={`url(#${id}-fin)`}
                 />
                 {tailRays && (
                   <g className={`aquarium-fish-tail-rays aquarium-fish-tail-rays-${variant}`}>
