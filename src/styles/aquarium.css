@@ -81,10 +81,11 @@
 .aquarium-fish-betta-marks { stroke-width: 3; }
 .aquarium-fish-lion-marks { stroke-width: 6; }
 .aquarium-fish-puffer-marks { fill: var(--fish-marking); stroke: color-mix(in srgb, var(--fish-marking) 65%, #623c1c); stroke-width: 1; }
-.aquarium-fish-orca-saddle { fill: #8b9aa9; }
-.aquarium-fish-orca-belly, .aquarium-fish-orca-eye-patch { fill: #f8fafc; }
-.aquarium-fish-orca-eye-patch { stroke: #dbe4ec; stroke-width: 1.5; }
+.aquarium-fish-orca-saddle { fill: #8b9aa9; stroke: #536675; stroke-width: 1.8; stroke-linejoin: round; }
+.aquarium-fish-orca-belly, .aquarium-fish-orca-eye-patch { fill: #f8fafc; stroke: #bfccd5; stroke-width: 1.6; stroke-linejoin: round; }
 .aquarium-fish-orca-fluke-notch { fill: none; stroke: rgb(255 255 255 / 72%); stroke-width: 2; stroke-linecap: round; }
+.aquarium-fish-art-whale .aquarium-fish-dorsal-fill { stroke: #172736; stroke-width: 3; }
+.aquarium-fish-art-whale .aquarium-fish-tail { fill: #273d50; stroke: #172736; }
 .aquarium-fish-shark-marks { fill: none; stroke: rgb(226 232 240 / 46%); stroke-width: 2.5; stroke-linecap: round; }
 .aquarium-fish-shark-belly { fill: #e8edf0; stroke: none; }
 .aquarium-fish-shark-teeth { fill: #fff; stroke: #263544; stroke-width: 1; }

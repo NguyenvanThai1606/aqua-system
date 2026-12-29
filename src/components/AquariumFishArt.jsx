@@ -7,6 +7,13 @@ const GROWTH_SHAPE = {
   giant: { bodyX: 1.05, bodyY: 1.03, eye: 5.6, fin: 1.3, tail: 1.34 },
 }
 
+const WHALE_GROWTH_SHAPE = {
+  baby: { ...GROWTH_SHAPE.baby, fin: 0.96, tail: 0.92 },
+  juvenile: { ...GROWTH_SHAPE.juvenile, fin: 1, tail: 1 },
+  adult: { ...GROWTH_SHAPE.adult, fin: 1.08, tail: 1.1 },
+  giant: { ...GROWTH_SHAPE.giant, fin: 1.16, tail: 1.2 },
+}
+
 const ANATOMY = {
   koi: {
     body: 'M55 100C72 77 107 65 148 69C190 64 226 75 254 90Q266 95 275 100Q266 105 254 110C226 125 190 136 148 131C107 135 72 123 55 100Z',
@@ -108,16 +115,16 @@ const ANATOMY = {
     rim: 'M165 50Q181 41 199 48',
   },
   whale: {
-    body: 'M51 103C70 81 103 70 139 72C174 62 209 72 240 86Q261 90 280 100Q263 111 240 115C211 132 176 140 139 131C104 135 72 124 51 103Z',
-    tail: 'M67 96Q45 80 25 66Q32 87 43 100Q32 114 25 135Q47 122 67 106Z',
-    dorsal: 'M141 76Q154 60 160 28Q177 19 184 28Q181 60 195 76Q169 69 141 82Z',
-    anal: 'M155 128Q166 141 180 132L170 125Z',
-    pectoral: 'M167 111Q190 121 202 144Q179 137 159 121Z',
+    body: 'M54 101Q64 89 82 80C103 69 128 65 151 67C177 65 201 69 224 78C245 79 267 87 286 98Q291 101 285 105C270 111 254 114 239 120C218 129 198 136 174 139C149 142 127 136 106 129Q78 119 61 109Q55 106 54 101Z',
+    tail: 'M70 94C53 82 31 60 13 54C18 76 29 92 45 100C29 109 18 126 13 147C34 140 55 119 70 106Z',
+    dorsal: 'M145 77Q157 67 163 43Q168 22 177 15Q185 14 188 22Q187 45 193 62Q197 72 207 78Q179 72 145 83Z',
+    anal: '',
+    pectoral: 'M173 103C192 109 208 123 221 145C201 140 180 131 162 119Q164 109 173 103Z',
     pelvic: '',
-    eye: [244, 91],
+    eye: [249, 88],
     gills: '',
-    mouth: 'M269 101q7 3 12 0',
-    rim: 'M81 85Q130 65 156 72',
+    mouth: 'M278 100q7 4 13 0',
+    rim: 'M78 86Q111 68 144 70',
   },
   shark: {
     body: 'M52 100C76 78 111 67 155 69C194 69 222 79 250 91L280 95Q291 97 300 100Q291 104 280 106L250 110C222 122 194 131 155 131C111 133 76 122 52 100Z',
@@ -171,7 +178,7 @@ const BITE_MOUTHS = {
   betta: 'M257 96q8 12 15 0',
   lionfish: 'M249 96q7 12 14 0',
   seahorse: 'M220 48q9 10 16 4',
-  whale: 'M269 97q8 12 15 0',
+  whale: 'M278 96q7 13 14 0',
   shark: 'M284 97q6 12 13 0',
   arowana: 'M278 96q6 11 12 2',
 }
@@ -248,11 +255,30 @@ function renderMarkings(variant, stage, id) {
   }
 
   if (variant === 'whale') {
+    const baby = stage.id === 'baby'
     return (
       <g className="aquarium-fish-orca-marks">
-        <path className="aquarium-fish-orca-saddle" d="M145 72Q174 63 205 73L224 84Q190 80 160 88Z" />
-        <path className="aquarium-fish-orca-belly" d="M72 107Q116 127 156 119Q201 132 251 108Q230 137 183 137Q118 141 72 116Z" />
-        <path className="aquarium-fish-orca-eye-patch" d="M231 83Q243 75 253 83Q260 90 251 96Q239 99 231 91Z" />
+        <path
+          className="aquarium-fish-orca-saddle"
+          d={baby
+            ? 'M105 75Q124 61 145 65Q163 68 177 83Q157 79 139 83Q119 85 107 91Z'
+            : 'M112 74Q129 63 147 67Q162 70 173 82Q155 79 138 83Q122 84 112 88Z'}
+          strokeWidth={baby ? 2.8 : 1.8}
+        />
+        <path
+          className="aquarium-fish-orca-belly"
+          d={baby
+            ? 'M60 105Q82 105 101 111C124 120 145 129 169 127Q205 125 251 107Q235 132 205 139Q161 147 124 135Q85 124 66 114Z'
+            : 'M65 106Q87 107 105 114C128 123 148 130 171 128Q207 125 249 108Q232 132 202 138Q160 145 124 134Q88 124 70 115Z'}
+          strokeWidth={baby ? 2.6 : 1.7}
+        />
+        <path
+          className="aquarium-fish-orca-eye-patch"
+          d={baby
+            ? 'M234 84Q243 76 255 79Q266 82 265 90Q262 98 250 100Q239 98 233 92Q231 88 234 84Z'
+            : 'M237 84Q245 78 255 80Q263 82 262 89Q259 96 250 97Q240 95 236 90Q234 87 237 84Z'}
+          strokeWidth={baby ? 2.4 : 1.6}
+        />
       </g>
     )
   }
@@ -379,8 +405,8 @@ function renderMarkings(variant, stage, id) {
 export default function AquariumFishArt({ species, stage, biting = false }) {
   const rawId = useId()
   const id = rawId.replace(/[^a-zA-Z0-9_-]/g, '')
-  const shape = GROWTH_SHAPE[stage.id] ?? GROWTH_SHAPE.adult
   const variant = species.variant
+  const shape = (variant === 'whale' ? WHALE_GROWTH_SHAPE : GROWTH_SHAPE)[stage.id] ?? GROWTH_SHAPE.adult
   const anatomy = speciesAnatomy(variant)
   const isGiant = stage.id === 'giant'
   const palette = { ...species.palette, ...PALETTE_OVERRIDES[variant] }
@@ -479,7 +505,13 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
         <path className="aquarium-fish-body-outline" d={anatomy.body} />
 
         {anatomy.pectoral && <path className="aquarium-fish-pectoral-fin" d={anatomy.pectoral} fill={`url(#${id}-fin)`} />}
-        {variant === 'whale' && <path className="aquarium-fish-orca-fluke-notch" d="M30 79Q47 96 66 91M30 123Q47 105 66 110" />}
+        {variant === 'whale' && (
+          <path
+            className="aquarium-fish-orca-fluke-notch"
+            d="M23 70Q39 89 62 96M23 132Q39 113 62 105"
+            strokeWidth={stage.id === 'baby' ? 3.6 : 2}
+          />
+        )}
         {variant === 'shark' && <path className="aquarium-fish-shark-teeth" d="m277 99 5 6 5-6 5 6 5-6" />}
         {variant === 'arowana' && <path className="aquarium-fish-barbels" d="m276 98 17-8m-17 11 18 4" />}
         {variant === 'koi' && <path className="aquarium-fish-barbels" d="m268 98 9-5m-9 8 10 2" />}
@@ -488,8 +520,9 @@ export default function AquariumFishArt({ species, stage, biting = false }) {
 
         {anatomy.gills && <path className="aquarium-fish-gills" d={anatomy.gills} />}
         {variant === 'arowana' && <path className="aquarium-fish-whiskers" d="m278 99 16-5m-16 8 16 5" />}
-        {variant === 'whale' && <ellipse className="aquarium-fish-eye-socket aquarium-fish-eye-patch" cx={anatomy.eye[0]} cy={anatomy.eye[1]} rx="12" ry="7" />}
-        <ellipse className="aquarium-fish-eye-socket" cx={anatomy.eye[0]} cy={anatomy.eye[1]} rx={shape.eye + 3} ry={shape.eye + 3} />
+        {variant !== 'whale' && (
+          <ellipse className="aquarium-fish-eye-socket" cx={anatomy.eye[0]} cy={anatomy.eye[1]} rx={shape.eye + 3} ry={shape.eye + 3} />
+        )}
         <circle className="aquarium-fish-eye" cx={anatomy.eye[0] + 1} cy={anatomy.eye[1]} r={shape.eye} />
         <circle className="aquarium-fish-eye-glint" cx={anatomy.eye[0] + 3} cy={anatomy.eye[1] - 2} r={Math.max(1.5, shape.eye * 0.3)} />
         <path className={`aquarium-fish-mouth${biting ? ' aquarium-fish-mouth-biting' : ''}`} d={mouth} />
