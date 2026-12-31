@@ -3,14 +3,14 @@
    ============================================================ */
 
 .sidebar {
-  --sidebar-bg: #58baed;
-  --sidebar-border: #3f9fd4;
-  --sidebar-text: #0b131e;
-  --sidebar-text-strong: #000000;
-  --sidebar-section: #0f172a;
-  --sidebar-hover-bg: #47abd9;
-  --sidebar-active-bg: #3998c8;
-  --sidebar-active-text: #000000;
+  --sidebar-bg: #5c171a;
+  --sidebar-border: #420f12;
+  --sidebar-text: #f8fafc;
+  --sidebar-text-strong: #ffffff;
+  --sidebar-section: #f1c6c8;
+  --sidebar-hover-bg: #742024;
+  --sidebar-active-bg: #8b282d;
+  --sidebar-active-text: #ffffff;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -112,7 +112,7 @@
   inset-inline-start: 0;
   width: 4px;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  background: #0b131e;
+  background: #ffffff;
   content: '';
 }
 
@@ -123,7 +123,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-full);
-  background: rgba(11, 19, 30, 0.12);
+  background: rgba(255, 255, 255, 0.12);
   color: var(--sidebar-text-strong);
   font-size: 11px;
   font-weight: 600;
@@ -132,8 +132,8 @@
 }
 
 .sidebar-link-active .sidebar-badge {
-  background: rgba(11, 19, 30, 0.18);
-  color: #0b131e;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 
 /* Cảnh báo (việc quá hạn) — luôn đỏ, kể cả khi mục đang được chọn. */
@@ -214,14 +214,14 @@
   }
 
   [data-theme="dark"] .sidebar {
-    --sidebar-bg: #132238;
-    --sidebar-border: #2a4a62;
-    --sidebar-text: #c9e8f5;
-    --sidebar-text-strong: #f0f9ff;
-    --sidebar-section: #7dd3fc;
-    --sidebar-hover-bg: #1d3b52;
-    --sidebar-active-bg: #1e5575;
-    --sidebar-active-text: #e0f2fe;
+      --sidebar-bg: #25191b;
+      --sidebar-border: #4a2528;
+      --sidebar-text: #f2d8da;
+      --sidebar-text-strong: #ffffff;
+      --sidebar-section: #dbaeb2;
+      --sidebar-hover-bg: #3a2427;
+      --sidebar-active-bg: #63252a;
+      --sidebar-active-text: #ffffff;
     background: var(--sidebar-bg);
     border-right-color: var(--sidebar-border);
   }
@@ -242,17 +242,17 @@
   }
 
   [data-theme="dark"] .sidebar-link-active::before {
-    background: #38bdf8;
+      background: #ffffff;
   }
 
   [data-theme="dark"] .sidebar-badge {
-    background: rgba(125, 211, 252, 0.12);
-    color: #e0f2fe;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
   }
 
   [data-theme="dark"] .sidebar-link-active .sidebar-badge {
-    background: rgba(56, 189, 248, 0.22);
-    color: #e0f2fe;
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
   }
 
   .sidebar-open {
